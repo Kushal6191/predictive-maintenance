@@ -1,0 +1,246 @@
+"""Statistics on top of per-engine alert outcomes: engine bootstrap, headline test, calibration, error analysis."""
+
+from __future__ import annotations
+
+import warnings
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from .alerts import Outcomes
+from .config import Config
+from .experiment import MethodRun
+from .features import Table
+
+
+# ---------------------------------------------------------------- bootstrap over engines
+@dataclass
+class Boot:
+    """Resampled engine indices (B, E) and the matching count weights (B, E). Shared by all methods (paired)."""
+
+    idx: np.ndarray
+    W: np.ndarray
+
+    @classmethod
+    def make(cls, n_engines: int, n_boot: int, seed: int) -> "Boot":
+        rng = np.random.default_rng(seed)
+        idx = rng.integers(0, n_engines, size=(n_boot, n_engines))
+        W = np.stack([np.bincount(r, minlength=n_engines) for r in idx]).astype(float)
+        return cls(idx, W)
+
+
+def interval(x: np.ndarray, level: float = 0.95) -> tuple[float, float]:
+    x = x[np.isfinite(x)]
+    if len(x) == 0:
+        return (float("nan"), float("nan"))
+    a = (1 - level) / 2 * 100
+    lo, hi = np.percentile(x, [a, 100 - a])
+    return float(lo), float(hi)
+
+
+def boot_metrics(out: Outcomes, g: int, boot: Boot, ratio: float) -> dict[str, np.ndarray]:
+    """Bootstrap distributions at threshold column g: recall, false alerts per engine, cost, median warning."""
+    E = out.caught.shape[0]
+    caught = out.caught[:, g].astype(float)
+    fa = out.false_alerts[:, g].astype(float)
+    recall = boot.W @ caught / E
+    fa_b = boot.W @ fa / E
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)  # all-NaN resample (nobody caught)
+        warn = np.nanmedian(out.warning[boot.idx, g], axis=1)
+    return {"recall": recall, "fa": fa_b, "cost": ratio * (1 - recall) + fa_b, "warn": warn}
+
+
+def point_metrics(out: Outcomes, g: int, ratio: float) -> dict[str, float]:
+    caught = out.caught[:, g]
+    w = out.warning[caught, g]
+    return {
+        "recall": float(caught.mean()),
+        "fa": float(out.false_alerts[:, g].mean()),
+        "fa_total": int(out.false_alerts[:, g].sum()),
+        "cost": float(ratio * (1 - caught.mean()) + out.false_alerts[:, g].mean()),
+        "warn": float(np.median(w)) if len(w) else float("nan"),
+        "engines": int(len(caught)),
+    }
+
+
+def operating_point_rows(
+    runs: dict[str, MethodRun], boot: Boot, cfg: Config, policy: str, ratio: float | None = None
+) -> pd.DataFrame:
+    """One row per method for a policy ('recall_target' or 'cost'): validation and test numbers, test with 95% CIs."""
+    rows = []
+    for name, r in runs.items():
+        ch = r.recall_choice if policy == "recall_target" else r.cost_choices[ratio]
+        rt = ratio if ratio is not None else cfg.cost_ratio
+        v = point_metrics(r.val, ch.index, rt)
+        row = {"method": name, "policy": policy if ratio is None else f"{policy}@{ratio:g}", "threshold": ch.threshold,
+               "target_met_on_val": ch.target_met, "val_recall": v["recall"], "val_fa_per_engine": v["fa"], "val_median_warning": v["warn"]}
+        if r.test is not None:
+            t = point_metrics(r.test, ch.index, rt)
+            b = boot_metrics(r.test, ch.index, boot, rt)
+            row.update(
+                test_recall=t["recall"], test_recall_lo=interval(b["recall"])[0], test_recall_hi=interval(b["recall"])[1],
+                test_fa_per_engine=t["fa"], test_fa_lo=interval(b["fa"])[0], test_fa_hi=interval(b["fa"])[1],
+                test_false_alerts=t["fa_total"], test_engines=t["engines"],
+                test_median_warning=t["warn"], test_warn_lo=interval(b["warn"])[0], test_warn_hi=interval(b["warn"])[1],
+                test_cost=t["cost"], test_cost_lo=interval(b["cost"])[0], test_cost_hi=interval(b["cost"])[1],
+            )
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- the headline comparison (S1, S2)
+def reduction_samples(model_fa: np.ndarray, comp_fa: np.ndarray) -> np.ndarray:
+    """Relative false-alert reduction per bootstrap resample, defined in every resample.
+
+    When the comparator raises no false alerts the ratio is undefined; it is scored as 0 (no improvement) if the
+    model raises none either, and as -1 (the worst value used) if the model raises some. This is conservative.
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        red = 1.0 - model_fa / comp_fa
+    red = np.where(comp_fa > 0, red, np.where(model_fa > 0, -1.0, 0.0))
+    return np.maximum(red, -1.0)
+
+
+def headline(model: MethodRun, comp: MethodRun, boot: Boot | None, cfg: Config) -> dict:
+    """Model vs comparator at their validation-chosen recall-target thresholds, on test engines."""
+    gm, gc = model.recall_choice.index, comp.recall_choice.index
+    m, c = point_metrics(model.test, gm, cfg.cost_ratio), point_metrics(comp.test, gc, cfg.cost_ratio)
+    red = 1.0 - m["fa"] / c["fa"] if c["fa"] > 0 else float("nan")
+    res = {
+        "model": model.name, "comparator": comp.name,
+        "model_recall": m["recall"], "comp_recall": c["recall"], "recall_gap": m["recall"] - c["recall"],
+        "model_fa_per_100": 100 * m["fa"], "comp_fa_per_100": 100 * c["fa"],
+        "model_false_alerts": m["fa_total"], "comp_false_alerts": c["fa_total"],
+        "reduction": red, "engines": m["engines"],
+        "model_median_warning": m["warn"], "comp_median_warning": c["warn"],
+        "matched": bool(abs(m["recall"] - c["recall"]) <= cfg.recall_tolerance + 1e-12),
+        "s1_met": bool(np.isfinite(red) and red >= cfg.target_reduction - 1e-9 and abs(m["recall"] - c["recall"]) <= cfg.recall_tolerance + 1e-12),
+    }
+    if boot is not None:
+        bm = boot_metrics(model.test, gm, boot, cfg.cost_ratio)
+        bc = boot_metrics(comp.test, gc, boot, cfg.cost_ratio)
+        red_b = reduction_samples(bm["fa"], bc["fa"])
+        res.update(
+            reduction_lo=interval(red_b)[0], reduction_hi=interval(red_b)[1],
+            resamples_comparator_zero=int((bc["fa"] <= 0).sum()), resamples=int(len(red_b)),
+            fa_diff_per_100=100 * (m["fa"] - c["fa"]),
+            fa_diff_lo=100 * interval(bm["fa"] - bc["fa"])[0], fa_diff_hi=100 * interval(bm["fa"] - bc["fa"])[1],
+            recall_gap_lo=interval(bm["recall"] - bc["recall"])[0], recall_gap_hi=interval(bm["recall"] - bc["recall"])[1],
+            warn_diff=m["warn"] - c["warn"],
+            warn_diff_lo=interval(bm["warn"] - bc["warn"])[0], warn_diff_hi=interval(bm["warn"] - bc["warn"])[1],
+        )
+        res["s2_met"] = bool(res["s1_met"] and res["reduction_lo"] > 0)
+    return res
+
+
+def cost_comparison(model: MethodRun, comp: MethodRun, boot: Boot, cfg: Config) -> dict:
+    """S5: mean test cost at r = cfg.cost_ratio, each method at the threshold that minimises its validation cost."""
+    r = cfg.cost_ratio
+    gm, gc = model.cost_choices[r].index, comp.cost_choices[r].index
+    m, c = point_metrics(model.test, gm, r), point_metrics(comp.test, gc, r)
+    bm, bc = boot_metrics(model.test, gm, boot, r), boot_metrics(comp.test, gc, boot, r)
+    lo, hi = interval(bm["cost"] - bc["cost"])
+    return {"model_cost": m["cost"], "comp_cost": c["cost"], "cost_diff": m["cost"] - c["cost"], "cost_diff_lo": lo, "cost_diff_hi": hi,
+            "model_cost_recall": m["recall"], "comp_cost_recall": c["recall"], "model_cost_fa": m["fa"], "comp_cost_fa": c["fa"],
+            "s5_met": bool(hi < 0)}
+
+
+def matched_recall_curve(
+    runs: dict[str, MethodRun], boot: Boot, levels: tuple[float, ...]
+) -> pd.DataFrame:
+    """Descriptive: fewest test false alerts among thresholds whose *test* recall reaches each level.
+
+    The threshold is picked on test here, so this is a curve read-off, not an out-of-sample result.
+    """
+    rows = []
+    for name, r in runs.items():
+        o = r.test
+        E = o.caught.shape[0]
+        caught, fa = o.caught.astype(float), o.false_alerts.astype(float)
+
+        def best(Wm: np.ndarray, level: float) -> np.ndarray:
+            rec, f = Wm @ caught / E, Wm @ fa / E
+            return np.where(rec >= level - 1e-12, f, np.inf).min(axis=1)
+
+        for lv in levels:
+            pt = best(np.ones((1, E)), lv)[0]
+            bs = best(boot.W, lv)
+            bs = np.where(np.isfinite(bs), bs, np.nan)
+            rows.append({"method": name, "recall_level": lv, "fa_per_engine": float(pt) if np.isfinite(pt) else np.nan,
+                         "fa_lo": interval(bs)[0], "fa_hi": interval(bs)[1]})
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- calibration
+def calibration(prob: np.ndarray, y: np.ndarray, bounds: np.ndarray, boot: Boot | None, n_bins: int = 10) -> dict:
+    """Brier, log loss and ECE (equal-frequency bins fixed on this table), with engine-bootstrap intervals."""
+    E = len(bounds)
+    eng = np.repeat(np.arange(E), bounds[:, 1] - bounds[:, 0])
+    edges = np.quantile(prob, np.linspace(0, 1, n_bins + 1))
+    b = np.clip(np.searchsorted(edges[1:-1], prob, side="right"), 0, n_bins - 1)
+    key = eng * n_bins + b
+    shape = (E, n_bins)
+    n = np.bincount(key, minlength=E * n_bins).reshape(shape).astype(float)
+    sp = np.bincount(key, weights=prob, minlength=E * n_bins).reshape(shape)
+    sy = np.bincount(key, weights=y, minlength=E * n_bins).reshape(shape)
+    p = np.clip(prob, 1e-12, 1 - 1e-12)
+    sq = np.bincount(eng, weights=(prob - y) ** 2, minlength=E)
+    ll = np.bincount(eng, weights=-(y * np.log(p) + (1 - y) * np.log(1 - p)), minlength=E)
+    cnt = np.bincount(eng, minlength=E).astype(float)
+
+    def stats(w: np.ndarray) -> tuple[float, float, float]:
+        N = w @ cnt
+        ece = np.abs(w @ sy - w @ sp).sum() / N
+        return float(ece), float(w @ sq / N), float(w @ ll / N)
+
+    ece, brier, logloss = stats(np.ones(E))
+    out = {"ece": ece, "brier": brier, "log_loss": logloss, "n_rows": int(cnt.sum())}
+    if boot is not None:
+        bs = np.array([stats(w) for w in boot.W])
+        for i, k in enumerate(("ece", "brier", "log_loss")):
+            out[f"{k}_lo"], out[f"{k}_hi"] = interval(bs[:, i])
+    nb, spb, syb = n.sum(0), sp.sum(0), sy.sum(0)
+    safe = np.where(nb > 0, nb, 1.0)
+    out["bins"] = pd.DataFrame({"bin": np.arange(n_bins), "rows": nb.astype(int), "mean_predicted": spb / safe, "observed_rate": syb / safe})
+    return out
+
+
+# ---------------------------------------------------------------- error analysis
+def alert_events(score: np.ndarray, rul: np.ndarray, bounds: np.ndarray, thr: float, cfg: Config) -> pd.DataFrame:
+    """Every alert at one threshold: engine index, cycle position, RUL, and kind (false, caught, late)."""
+    rows = []
+    for e, (s, t) in enumerate(bounds):
+        idx = np.flatnonzero(score[s:t] >= thr)
+        i = 0
+        while True:
+            k = np.searchsorted(idx, i)
+            if k == len(idx):
+                break
+            c = idx[k]
+            r = int(rul[s + c])
+            if r <= cfg.horizon:
+                rows.append((e, int(c), r, "caught" if r >= cfg.min_lead else "late"))
+                break
+            rows.append((e, int(c), r, "false"))
+            i = c + cfg.lockout
+    return pd.DataFrame(rows, columns=["engine_idx", "cycle_idx", "rul", "kind"])
+
+
+def by_group(out: Outcomes, g: int, groups: np.ndarray) -> pd.DataFrame:
+    rows = []
+    for k in sorted(set(groups)):
+        m = groups == k
+        c = out.caught[m, g]
+        w = out.warning[m, g][c]
+        rows.append({"group": k, "engines": int(m.sum()), "recall": float(c.mean()), "fa_per_engine": float(out.false_alerts[m, g].mean()),
+                     "median_warning": float(np.median(w)) if len(w) else float("nan")})
+    return pd.DataFrame(rows)
+
+
+def life_terciles(table: Table) -> np.ndarray:
+    """Label each engine short / medium / long by the tercile of its life, from the table's own engines."""
+    life = np.array([table.cycle[e - 1] for s, e in table.bounds])
+    lo, hi = np.quantile(life, [1 / 3, 2 / 3])
+    return np.where(life <= lo, "short", np.where(life <= hi, "medium", "long"))
