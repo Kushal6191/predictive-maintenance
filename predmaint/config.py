@@ -15,7 +15,7 @@ class Config:
     # Alert definition
     horizon: int = 50  # H: an alert with RUL <= horizon is a true alert
     min_lead: int = 10  # L_min: a true alert needs at least this many cycles of warning
-    lockout: int = 20  # cycles during which alerts are suppressed after a false alert
+    lockout: int = 20  # after a false alert the next alert can fire this many cycles later (alerts in between are suppressed)
     # Operating points
     recall_target: float = 0.90
     cost_ratio: float = 20.0  # cost of a missed failure in units of one false alert

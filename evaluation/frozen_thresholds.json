@@ -1,0 +1,135 @@
+{
+ "age_rule": {
+  "cost_thresholds": {
+   "10": 137.0,
+   "100": 117.0,
+   "20": 117.0,
+   "5": 158.0,
+   "50": 117.0
+  },
+  "info": {},
+  "recall_target_threshold": 141.0,
+  "target_met_on_validation": true
+ },
+ "composite_rule": {
+  "cost_thresholds": {
+   "10": 0.894137,
+   "100": 0.894137,
+   "20": 0.894137,
+   "5": 0.945526,
+   "50": 0.894137
+  },
+  "info": {
+   "sensors": [
+    "s17",
+    "s11",
+    "s3",
+    "s4"
+   ],
+   "signs": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "recall_target_threshold": 1.16727,
+  "target_met_on_validation": true
+ },
+ "gbm_current": {
+  "cost_thresholds": {
+   "10": 2.704753,
+   "100": 2.704753,
+   "20": 2.704753,
+   "5": 2.704753,
+   "50": 2.704753
+  },
+  "info": {
+   "n_features": 18,
+   "platt_coef": 0.884466,
+   "platt_intercept": -0.080863
+  },
+  "recall_target_threshold": 4.165701,
+  "target_met_on_validation": true
+ },
+ "gbm_rolling": {
+  "cost_thresholds": {
+   "10": 4.479313,
+   "100": 4.479313,
+   "20": 4.479313,
+   "5": 4.479313,
+   "50": 4.479313
+  },
+  "info": {
+   "n_features": 103,
+   "platt_coef": 1.018381,
+   "platt_intercept": 0.047854
+  },
+  "recall_target_threshold": 6.368828,
+  "target_met_on_validation": true
+ },
+ "logreg_current": {
+  "cost_thresholds": {
+   "10": 1.834369,
+   "100": 1.834369,
+   "20": 1.834369,
+   "5": 2.752365,
+   "50": 1.834369
+  },
+  "info": {
+   "n_features": 18,
+   "platt_coef": 0.978211,
+   "platt_intercept": 0.122757
+  },
+  "recall_target_threshold": 3.651217,
+  "target_met_on_validation": true
+ },
+ "logreg_rolling": {
+  "cost_thresholds": {
+   "10": 6.240191,
+   "100": 6.240191,
+   "20": 6.240191,
+   "5": 6.240191,
+   "50": 6.240191
+  },
+  "info": {
+   "n_features": 103,
+   "platt_coef": 0.906212,
+   "platt_intercept": -0.041234
+  },
+  "recall_target_threshold": 8.972124,
+  "target_met_on_validation": true
+ },
+ "sensor_rule": {
+  "cost_thresholds": {
+   "10": 1.48174,
+   "100": 1.277608,
+   "20": 1.48174,
+   "5": 1.48174,
+   "50": 1.277608
+  },
+  "info": {
+   "sensor": "s11",
+   "sign": 1.0,
+   "train_auc": 0.940401
+  },
+  "recall_target_threshold": 1.750883,
+  "target_met_on_validation": true
+ },
+ "smoothed_sensor_rule": {
+  "cost_thresholds": {
+   "10": 0.86875,
+   "100": 0.683446,
+   "20": 0.86875,
+   "5": 0.908005,
+   "50": 0.683446
+  },
+  "info": {
+   "sensor": "s17",
+   "sign": 1.0,
+   "train_auc": 0.955921
+  },
+  "recall_target_threshold": 1.075776,
+  "target_met_on_validation": true
+ }
+}

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import platform  # noqa: F401  (deliberately unused in the manifest: output must not depend on the Python build)
 from importlib.metadata import version
 from pathlib import Path
 
@@ -201,6 +200,14 @@ def _sens(R: dict) -> str:
     for _, r in R["recall_sweep"].iterrows():
         rows.append([f"{r['recall_target']:.2f}", _name(r["comparator"]), f"{_f(r['model_fa_per_100'], 1)} / {_f(r['comp_fa_per_100'], 1)}", f"{_f(r['model_recall'])} / {_f(r['comp_recall'])}", _pct(r["reduction"]) if np.isfinite(r["reduction"]) else "n/a", _ci(r["reduction_lo"], r["reduction_hi"], 0, True)])
     t += "\n\n### Recall target\n\n" + md_table(rows, ["Validation recall target", "Comparator", "False alerts per 100: model / comparator", "Test recall: model / comparator", "Reduction", "95% CI"], ["l", "l", "r", "r", "r", "r"])
+    rows = []
+    for _, r in R["tie_break"].iterrows():
+        rows.append(["highest threshold (primary, pre-declared)" if r["tie_break"] == "high" else "lowest threshold (added after the test run)", _name(r["comparator"]),
+                     f"{_f(r['model_val_recall'])} / {_f(r['comp_val_recall'])}", f"{_f(r['model_fa_per_100'], 1)} / {_f(r['comp_fa_per_100'], 1)}",
+                     f"{_f(r['model_recall'])} / {_f(r['comp_recall'])}", _pct(r["reduction"]) if np.isfinite(r["reduction"]) else "n/a", _ci(r["reduction_lo"], r["reduction_hi"], 0, True), "yes" if r["s1_met"] else "no"])
+    t += ("\n\n### Tie-break when several thresholds have the same fewest validation false alerts (exploratory, added after the test run)\n\n"
+          "Several thresholds often tie at zero validation false alerts. The primary rule takes the highest of them, which sits exactly at the recall target. The variant takes the lowest, which keeps more recall. Same fitted models and the same test outcomes; only the threshold choice differs.\n\n"
+          + md_table(rows, ["Tie-break", "Comparator", "Validation recall: model / comparator", "Test false alerts per 100: model / comparator", "Test recall: model / comparator", "Reduction", "95% CI", "S1"], ["l", "l", "r", "r", "r", "r", "r", "l"]))
     d = R["resplits"]
     ok = d["reduction"].dropna()
     t += (
@@ -259,6 +266,17 @@ def manifest() -> dict:
     return {"source_sha256": h, "data_sha256": data, "libraries": libs}
 
 
+def _round_json(x, nd: int = 6):
+    """Round floats so that last-bit differences between CPUs cannot change a committed JSON file."""
+    if isinstance(x, float):
+        return round(x, nd)
+    if isinstance(x, dict):
+        return {k: _round_json(v, nd) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_round_json(v, nd) for v in x]
+    return x
+
+
 def summary_json(R: dict) -> dict:
     h = {k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in R["headline"].items()}
     cal = R["calibration"]
@@ -279,7 +297,7 @@ def build(out: Path, changes: str = "", mode: str = "full", readme: bool = False
         "operating_points.csv": R["operating_points"], "headline_vs_all_methods.csv": R["vs_all"], "matched_recall_curve.csv": R["matched_curve"],
         "recall_target_sensitivity.csv": R["recall_sweep"], "cost_sweep.csv": R["cost_sweep"], "calibration.csv": R["calibration"],
         "calibration_bins.csv": R["calibration_bins"], "row_auc.csv": R["row_auc"], "ablation.csv": R["ablation"], "importance.csv": R["importance"],
-        "setting_sensitivity.csv": R["sensitivity"], "resplits.csv": R["resplits"], "error_by_subset.csv": R["by_subset"], "error_by_life.csv": R["by_life"],
+        "setting_sensitivity.csv": R["sensitivity"], "tie_break_sensitivity.csv": R["tie_break"], "resplits.csv": R["resplits"], "error_by_subset.csv": R["by_subset"], "error_by_life.csv": R["by_life"],
         "alert_events_test.csv": R["events"], "missed_failures.csv": R["missed"], "engine_split.csv": R["split_table"],
     }
     for name, df in tables.items():
@@ -292,8 +310,8 @@ def build(out: Path, changes: str = "", mode: str = "full", readme: bool = False
     _csv(pd.concat(curves, ignore_index=True), ev / "threshold_curves.csv")
     frozen = {n: {"recall_target_threshold": r.recall_choice.threshold, "target_met_on_validation": r.recall_choice.target_met,
                   "cost_thresholds": {f"{k:g}": c.threshold for k, c in r.cost_choices.items()}, "info": {k: v for k, v in r.scorer.info.items()}} for n, r in R["runs"].items()}
-    (ev / "frozen_thresholds.json").write_text(json.dumps(frozen, indent=1, sort_keys=True, default=float) + "\n")
-    (ev / "summary.json").write_text(json.dumps(summary_json(R), indent=1, sort_keys=True, default=float) + "\n")
+    (ev / "frozen_thresholds.json").write_text(json.dumps(_round_json(frozen), indent=1, sort_keys=True, default=float) + "\n")
+    (ev / "summary.json").write_text(json.dumps(_round_json(summary_json(R)), indent=1, sort_keys=True, default=float) + "\n")
     (ev / "results_block.md").write_text(results_block(R) + "\n")
     (ev / "report.md").write_text(report_md(R, changes))
     charts.write_all(R, ev)

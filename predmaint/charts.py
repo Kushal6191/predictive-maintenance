@@ -96,7 +96,7 @@ def warning(R: dict, path: Path) -> None:
         w = run.test.warning[:, run.recall_choice.index]
         data.append(w[np.isfinite(w)])
         labels.append(LABELS[n])
-    bp = ax.boxplot(data, vert=False, tick_labels=labels, patch_artist=True, widths=0.55, whis=(5, 95), showfliers=False)
+    bp = ax.boxplot(data, orientation="horizontal", tick_labels=labels, patch_artist=True, widths=0.55, whis=(5, 95), showfliers=False)
     for patch, n in zip(bp["boxes"], reversed(ORDER)):
         patch.set(facecolor=COLOR[n], edgecolor=SURFACE, alpha=0.9)
     for m in bp["medians"]:

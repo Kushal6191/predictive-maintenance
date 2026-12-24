@@ -1,0 +1,17 @@
+method,split,probabilities,ece,brier,log_loss,n_rows,ece_lo,ece_hi,brier_lo,brier_hi,log_loss_lo,log_loss_hi
+logreg_current,test,uncalibrated,0.0101,0.0531,0.1818,32404,0.0044,0.0216,0.048,0.0586,0.1629,0.2028
+logreg_current,test,platt_on_validation,0.0178,0.0535,0.1836,32404,0.0067,0.0295,0.0484,0.0591,0.1643,0.2044
+logreg_current,val,uncalibrated,0.0083,0.0556,0.1863,31123,,,,,,
+logreg_current,val,platt_on_validation,0.0028,0.0555,0.1857,31123,,,,,,
+logreg_rolling,test,uncalibrated,0.0081,0.0263,0.1243,32404,0.004,0.0152,0.0216,0.0323,0.0762,0.1879
+logreg_rolling,test,platt_on_validation,0.0088,0.0264,0.1209,32404,0.0055,0.0159,0.0217,0.0322,0.0772,0.1784
+logreg_rolling,val,uncalibrated,0.0049,0.0261,0.0959,31123,,,,,,
+logreg_rolling,val,platt_on_validation,0.0063,0.0261,0.0953,31123,,,,,,
+gbm_current,test,uncalibrated,0.0127,0.0441,0.1459,32404,0.004,0.0231,0.0389,0.0494,0.1282,0.1642
+gbm_current,test,platt_on_validation,0.0111,0.0439,0.146,32404,0.0052,0.0213,0.039,0.049,0.13,0.1622
+gbm_current,val,uncalibrated,0.0097,0.0472,0.151,31123,,,,,,
+gbm_current,val,platt_on_validation,0.0048,0.0467,0.1498,31123,,,,,,
+gbm_rolling,test,uncalibrated,0.0027,0.0222,0.0791,32404,0.0014,0.0091,0.0178,0.0278,0.0605,0.103
+gbm_rolling,test,platt_on_validation,0.0036,0.0222,0.0794,32404,0.0014,0.0098,0.0178,0.0279,0.0603,0.104
+gbm_rolling,val,uncalibrated,0.0015,0.0208,0.0701,31123,,,,,,
+gbm_rolling,val,platt_on_validation,0.0007,0.0208,0.07,31123,,,,,,

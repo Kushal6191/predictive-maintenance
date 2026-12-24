@@ -1,7 +1,7 @@
 """Deviations from docs/PREDECLARATION.md, in the order they happened. Printed in the report and the README."""
 
 CHANGES = """\
-Nothing below was decided after looking at test engines. Before the single test run, all development used validation engines only; end-to-end runs of the whole pipeline used a copy of the data with the 142 test engines removed (`python run.py dev`).
+Items 1 to 6 were settled before the test run: all development used validation engines only, and end-to-end runs of the whole pipeline used a copy of the data with the 142 test engines removed (`python run.py dev`). Item 7 was added **after** seeing the test result.
 
 1. **Alert score is the log-odds, not the probability.** Probabilities of the logistic and boosting models saturate at 1.0 and create ties in the alert threshold, so alerts threshold the Platt-scaled log-odds instead. Probabilities are still what calibration is judged on. Ranking is unchanged.
 2. **Undefined bootstrap ratios.** The relative reduction is undefined in a resample where the comparator raises no false alerts. I score it 0 if the model also raises none and -1 if the model raises some, so the interval is conservative. Settled in development, before the test run.
@@ -9,4 +9,6 @@ Nothing below was decided after looking at test engines. Before the single test 
 4. **S5 implementation.** The pre-declared S5 uses the cost-minimising threshold. My first draft scored it at the recall-target threshold; fixed before the test run so S5 matches the declaration.
 5. **Boundary tolerance.** A reduction of exactly 20% evaluated to 0.19999999999999996 in floating point; the S1 test now uses a 1e-9 tolerance.
 6. **Not tuned.** The boosting settings in `predmaint/config.py` are the ones written before any model was fitted. No hyper-parameter search was run.
+
+7. **Tie-break sensitivity, added after the test run.** The test run missed S1 because the two test recalls differed by 7.7 points (model 0.87, comparator 0.95). A likely cause is a tie-break I chose without declaring it: when several thresholds tie at the fewest validation false alerts, the primary rule takes the highest one, which sits exactly at the 90% recall target (the boosting models had zero validation false alerts over a long range of thresholds). I did not change the primary rule or re-score S1. I added the opposite tie-break (lowest threshold) as an exploratory row on the same fitted models and the same test outcomes. The idea came from looking at test recall, so treat that row as a diagnosis, not a result. No model was refitted and no other setting changed after the test run.
 """

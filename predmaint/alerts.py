@@ -2,7 +2,7 @@
 
 Outcome of one engine at one threshold (see docs/PREDECLARATION.md):
   * first alert with RUL in [min_lead, horizon]  -> caught, warning cycles = RUL at that alert
-  * alert with RUL > horizon                     -> false alert; alerts locked out for `lockout` cycles
+  * alert with RUL > horizon                     -> false alert; the next alert can fire `lockout` cycles later
   * alert with RUL < min_lead, or no alert       -> missed
 """
 
@@ -89,8 +89,11 @@ class Choice:
     target_met: bool
 
 
-def choose_recall_target(out: Outcomes, target: float) -> Choice:
-    """Threshold with the fewest false alerts among those reaching `target` recall (ties: higher threshold).
+def choose_recall_target(out: Outcomes, target: float, tie: str = "high") -> Choice:
+    """Threshold with the fewest false alerts among those reaching `target` recall.
+
+    Ties in false alerts go to the higher threshold (`tie="high"`, the pre-declared and primary rule) or to the
+    lower threshold, which keeps the most recall (`tie="low"`, an exploratory variant added after the test run).
 
     If no threshold reaches the target, take the one with the highest recall (ties: fewest false alerts)
     and report target_met False.
@@ -98,7 +101,8 @@ def choose_recall_target(out: Outcomes, target: float) -> Choice:
     rec, fa = out.recall(), out.fa_per_engine()
     ok = np.flatnonzero(rec >= target - 1e-12)
     if len(ok):
-        best = ok[np.lexsort((-out.thresholds[ok], fa[ok]))[0]]
+        sign = -1.0 if tie == "high" else 1.0
+        best = ok[np.lexsort((sign * out.thresholds[ok], fa[ok]))[0]]
         return Choice(int(best), float(out.thresholds[best]), True)
     order = np.lexsort((-out.thresholds, fa, -rec))
     return Choice(int(order[0]), float(out.thresholds[order[0]]), False)

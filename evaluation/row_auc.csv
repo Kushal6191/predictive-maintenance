@@ -1,0 +1,9 @@
+method,val_auc,test_auc
+age_rule,0.8626,0.8708
+sensor_rule,0.9346,0.9434
+smoothed_sensor_rule,0.9496,0.9585
+composite_rule,0.9542,0.964
+logreg_current,0.9682,0.9706
+logreg_rolling,0.9929,0.9911
+gbm_current,0.9803,0.9813
+gbm_rolling,0.9958,0.9945

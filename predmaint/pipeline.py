@@ -51,8 +51,8 @@ def headline_run(cfg: Config, fleet: pd.DataFrame, boot: an.Boot | None, split_s
     return an.headline(runs[PRIMARY], runs[comp], b, cfg), runs, comp
 
 
-def rechoose(run: MethodRun, target: float) -> MethodRun:
-    return replace(run, recall_choice=choose_recall_target(run.val, target))
+def rechoose(run: MethodRun, target: float, tie: str = "high") -> MethodRun:
+    return replace(run, recall_choice=choose_recall_target(run.val, target, tie))
 
 
 def settings_grid(cfg: Config, fast: bool) -> list[tuple[str, Config, bool]]:
@@ -100,6 +100,17 @@ def compute_all(mode: str = "full") -> dict:
         h = an.headline(rr[PRIMARY], rr[c], boot, cfg)
         rows.append({"recall_target": tgt, "comparator": c, **h})
     R["recall_sweep"] = pd.DataFrame(rows)
+
+    # tie-break variant (added after the test run, exploratory): among thresholds with equal fewest false alerts,
+    # keep the lowest threshold (most recall) instead of the highest
+    rows = []
+    for tie in ("high", "low"):
+        rr = {n: rechoose(r, cfg.recall_target, tie) for n, r in runs.items()}
+        c = pick_comparator(rr)
+        h = an.headline(rr[PRIMARY], rr[c], boot, cfg)
+        rows.append({"tie_break": tie, "comparator": c, "model_val_recall": float(rr[PRIMARY].val.recall()[rr[PRIMARY].recall_choice.index]),
+                     "comp_val_recall": float(rr[c].val.recall()[rr[c].recall_choice.index]), **h})
+    R["tie_break"] = pd.DataFrame(rows)
 
     # cost framing with S5 per ratio (model vs the comparator chosen for the recall-target policy)
     rows = []

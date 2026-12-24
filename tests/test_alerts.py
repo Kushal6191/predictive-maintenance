@@ -137,3 +137,9 @@ def test_threshold_choice_ignores_everything_but_the_validation_outcomes():
     other = _outcomes([(0.1, 5.0), (0.2, 4.0), (0.3, 3.0)])
     assert (A.choose_recall_target(o, 0.9), A.choose_min_cost(o, 20.0)) == before
     assert A.choose_recall_target(other, 0.9) != before[0]
+
+
+def test_tie_break_variants_choose_opposite_ends_of_a_false_alert_plateau():
+    o = _outcomes([(1.0, 0.0), (0.95, 0.0), (0.9, 0.0), (0.5, 0.0)])
+    assert A.choose_recall_target(o, 0.9, tie="high").index == 2  # highest threshold that still reaches the target
+    assert A.choose_recall_target(o, 0.9, tie="low").index == 0  # lowest threshold: most recall for the same false alerts

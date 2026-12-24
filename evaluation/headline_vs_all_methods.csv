@@ -1,0 +1,8 @@
+baseline,model,comparator,model_recall,comp_recall,recall_gap,model_fa_per_100,comp_fa_per_100,model_false_alerts,comp_false_alerts,reduction,engines,model_median_warning,comp_median_warning,matched,s1_met,reduction_lo,reduction_hi,resamples_comparator_zero,resamples,fa_diff_per_100,fa_diff_lo,fa_diff_hi,recall_gap_lo,recall_gap_hi,warn_diff,warn_diff_lo,warn_diff_hi,s2_met
+age_rule,gbm_rolling,age_rule,0.8732,0.9577,-0.0845,1.4085,254.9296,2,362,0.9945,142,21.0,39.0,False,False,0.9853,1.0,0,2000,-253.5211,-302.8169,-209.1549,-0.1549,-0.0211,-18.0,-20.0,-16.0,False
+sensor_rule,gbm_rolling,sensor_rule,0.8732,0.9648,-0.0915,1.4085,8.4507,2,12,0.8333,142,21.0,24.0,False,False,0.5833,1.0,0,2000,-7.0423,-11.2676,-2.8169,-0.1549,-0.0352,-3.0,-5.5125,-0.5,False
+smoothed_sensor_rule,gbm_rolling,smoothed_sensor_rule,0.8732,0.9437,-0.0704,1.4085,11.2676,2,16,0.875,142,21.0,24.0,False,False,0.6667,1.0,0,2000,-9.8592,-14.7887,-4.9296,-0.1338,-0.0141,-3.0,-5.5,-0.5,False
+composite_rule,gbm_rolling,composite_rule,0.8732,0.9507,-0.0775,1.4085,3.5211,2,5,0.6,142,21.0,19.0,False,False,0.0,1.0,13,2000,-2.1127,-4.9296,0.0,-0.1338,-0.0211,2.0,-1.0,4.0,False
+logreg_current,gbm_rolling,logreg_current,0.8732,0.9577,-0.0845,1.4085,6.338,2,9,0.7778,142,21.0,26.0,False,False,0.4,1.0,2,2000,-4.9296,-9.1549,-1.4085,-0.1549,-0.0211,-5.0,-7.0,-3.0,False
+logreg_rolling,gbm_rolling,logreg_rolling,0.8732,0.9085,-0.0352,1.4085,3.5211,2,5,0.6,142,21.0,18.0,True,True,0.0,1.0,113,2000,-2.1127,-5.6338,0.0,-0.1127,0.0354,3.0,1.0,4.0,False
+gbm_current,gbm_rolling,gbm_current,0.8732,0.8944,-0.0211,1.4085,2.1127,2,3,0.3333,142,21.0,21.0,True,True,0.0,0.5,298,2000,-0.7042,-2.1127,0.0,-0.0775,0.0283,0.0,-2.0125,2.0,False

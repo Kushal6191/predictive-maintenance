@@ -1,0 +1,13 @@
+group,engines,recall,fa_per_engine,median_warning,method
+long,47,0.7447,0.0426,19.0,gbm_rolling
+medium,46,0.913,0.0,22.0,gbm_rolling
+short,49,0.9592,0.0,21.0,gbm_rolling
+long,47,0.9787,0.0851,18.5,composite_rule
+medium,46,0.9348,0.0217,24.0,composite_rule
+short,49,0.9388,0.0,17.0,composite_rule
+long,47,0.9149,0.1064,23.0,logreg_rolling
+medium,46,0.8696,0.0,18.5,logreg_rolling
+short,49,0.9388,0.0,15.0,logreg_rolling
+long,47,0.8936,0.0638,23.0,gbm_current
+medium,46,0.913,0.0,23.0,gbm_current
+short,49,0.8776,0.0,18.0,gbm_current
