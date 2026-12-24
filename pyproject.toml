@@ -3,5 +3,5 @@ name = "predictive-maintenance"
 version = "1.0.0"
 description = "Predictive maintenance alerts on NASA C-MAPSS: threshold rules vs a rolling-feature gradient-boosting model, scored per engine with a cost-based alert threshold"
 requires-python = ">=3.11"
-authors = [{ name = "Kushal Ankush Swaraj" }]
+authors = [{ name = "Kushal Swaraj Ankush" }]
 license = { text = "MIT" }

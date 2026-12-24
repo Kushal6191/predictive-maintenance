@@ -122,4 +122,4 @@ Outputs are deterministic on the versions pinned in `constraints.txt`, using one
 
 Python (pandas, NumPy, SciPy, scikit-learn), matplotlib for the SVG charts, Streamlit and pytest, with GitHub Actions running the tests and the regeneration check.
 
-MIT License. Author: Kushal Ankush Swaraj.
+MIT License. Author: Kushal Swaraj Ankush.
