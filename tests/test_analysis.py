@@ -31,7 +31,8 @@ def test_reduction_samples_cases():
     m = np.array([0.0, 0.1, 0.0, 0.3, 0.4])
     c = np.array([0.4, 0.2, 0.0, 0.0, 0.1])
     got = an.reduction_samples(m, c)
-    np.testing.assert_allclose(got, [1.0, 0.5, 0.0, -1.0, -1.0])  # last is clipped from -3 to -1
+    np.testing.assert_allclose(got[:2], [1.0, 0.5])
+    assert np.isnan(got[2]) and np.isnan(got[3]) and got[4] == -3.0  # comparator zero: undefined; not clipped
 
 
 def _out(caught, fa):
@@ -51,19 +52,6 @@ def test_boot_metrics_center_on_point_estimates():
     b = an.boot_metrics(o, 0, an.Boot.make(40, 800, 0), 20.0)
     assert abs(b["recall"].mean() - 0.9) < 0.02 and abs(b["fa"].mean() - 0.5) < 0.03
     assert np.allclose(b["cost"], 20 * (1 - b["recall"]) + b["fa"])
-
-
-def test_matched_recall_curve_picks_fewest_false_alerts_reaching_level():
-    caught = np.array([[1, 1], [1, 1], [1, 0], [1, 0]], bool)  # column 1 has lower recall
-    fa = np.array([[3, 0], [3, 0], [3, 0], [3, 0]])
-    o = Outcomes(np.array([0.0, 1.0]), caught, fa, np.where(caught, 10.0, np.nan))
-
-    class R:  # minimal stand-in for MethodRun
-        test = o
-
-    d = an.matched_recall_curve({"m": R()}, an.Boot.make(4, 20, 0), (0.5, 1.0))
-    assert d.loc[d["recall_level"] == 0.5, "fa_per_engine"].item() == 0.0
-    assert d.loc[d["recall_level"] == 1.0, "fa_per_engine"].item() == 3.0
 
 
 def test_calibration_is_zero_for_perfect_and_large_for_inverted_probabilities():

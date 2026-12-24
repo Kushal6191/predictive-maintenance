@@ -1,4 +1,10 @@
-"""Every setting that defines the experiment. Declared in docs/PREDECLARATION.md before any model was fitted."""
+"""Every setting that defines the experiment.
+
+Declared in docs/PREDECLARATION.md before any model was fitted: horizon, min_lead, lockout, recall_target, cost_ratio,
+split seed and fractions, the success-criteria thresholds, n_boot and n_resplits.
+Fixed separately in this file before the first model was fitted, but NOT written in that document (so git history
+cannot confirm their timing): the boosting settings, grid_points, boot_seed and model_seed.
+"""
 
 from __future__ import annotations
 
@@ -32,7 +38,7 @@ class Config:
     n_boot: int = 2000
     boot_seed: int = 7
     n_resplits: int = 20
-    # Model settings (fixed in advance, see README for any later change)
+    # Model settings (fixed in this file before the first fit; not in PREDECLARATION.md)
     model_seed: int = 0
     gbm_iter: int = 200
     gbm_lr: float = 0.06
@@ -41,6 +47,10 @@ class Config:
     gbm_l2: float = 1.0
     # Threshold grid: quantiles of validation scores, dense in the upper tail
     grid_points: int = 300
+
+    def __post_init__(self) -> None:
+        if self.lockout < 1 or self.min_lead < 0 or self.min_lead > self.horizon:
+            raise ValueError("need lockout >= 1 and 0 <= min_lead <= horizon")
 
     def with_(self, **kw) -> "Config":
         return replace(self, **kw)

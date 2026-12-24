@@ -1,26 +1,26 @@
 method,engine,subset,life_cycles,outcome
-gbm_rolling,FD003-016,FD003,344,late
-gbm_rolling,FD003-019,FD003,229,no alert
-gbm_rolling,FD003-033,FD003,231,no alert
-gbm_rolling,FD003-059,FD003,299,no alert
-gbm_rolling,FD004-006,FD004,331,no alert
-gbm_rolling,FD004-066,FD004,175,no alert
-gbm_rolling,FD004-087,FD004,259,no alert
-gbm_rolling,FD004-091,FD004,354,late
-gbm_rolling,FD004-111,FD004,297,late
-gbm_rolling,FD004-114,FD004,161,no alert
-gbm_rolling,FD004-125,FD004,239,no alert
-gbm_rolling,FD004-144,FD004,297,late
-gbm_rolling,FD004-180,FD004,344,late
-gbm_rolling,FD004-185,FD004,259,late
-gbm_rolling,FD004-187,FD004,273,late
-gbm_rolling,FD004-202,FD004,241,late
-gbm_rolling,FD004-221,FD004,274,no alert
-gbm_rolling,FD004-227,FD004,287,late
-composite_rule,FD001-051,FD001,213,late
-composite_rule,FD002-043,FD002,211,late
-composite_rule,FD002-192,FD002,133,late
-composite_rule,FD004-066,FD004,175,late
-composite_rule,FD004-114,FD004,161,late
-composite_rule,FD004-125,FD004,239,late
-composite_rule,FD004-185,FD004,259,late
+gbm_rolling,FD003-016,FD003,344,late only
+gbm_rolling,FD003-019,FD003,229,never alerted
+gbm_rolling,FD003-033,FD003,231,never alerted
+gbm_rolling,FD003-059,FD003,299,never alerted
+gbm_rolling,FD004-006,FD004,331,never alerted
+gbm_rolling,FD004-066,FD004,175,never alerted
+gbm_rolling,FD004-087,FD004,259,never alerted
+gbm_rolling,FD004-091,FD004,354,late only
+gbm_rolling,FD004-111,FD004,297,late only
+gbm_rolling,FD004-114,FD004,161,never alerted
+gbm_rolling,FD004-125,FD004,239,never alerted
+gbm_rolling,FD004-144,FD004,297,late only
+gbm_rolling,FD004-180,FD004,344,late only
+gbm_rolling,FD004-185,FD004,259,late only
+gbm_rolling,FD004-187,FD004,273,late only
+gbm_rolling,FD004-202,FD004,241,late only
+gbm_rolling,FD004-221,FD004,274,never alerted
+gbm_rolling,FD004-227,FD004,287,late only
+composite_rule,FD001-051,FD001,213,late only
+composite_rule,FD002-043,FD002,211,late only
+composite_rule,FD002-192,FD002,133,late only
+composite_rule,FD004-066,FD004,175,late only
+composite_rule,FD004-114,FD004,161,late only
+composite_rule,FD004-125,FD004,239,late only
+composite_rule,FD004-185,FD004,259,"false alerts, then late"

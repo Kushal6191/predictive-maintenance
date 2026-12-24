@@ -1,0 +1,9 @@
+method,pairs,pairs_where_recall_rises,largest_rise
+age_rule,297,0,0.0
+sensor_rule,254,0,0.0
+smoothed_sensor_rule,289,0,0.0
+composite_rule,299,0,0.0
+logreg_current,299,0,0.0
+logreg_rolling,299,0,0.0
+gbm_current,299,0,0.0
+gbm_rolling,297,0,0.0

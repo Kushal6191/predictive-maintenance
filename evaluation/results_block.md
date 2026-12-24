@@ -1,4 +1,4 @@
-Test engines: 142 of 709 (held out whole, never used to fit anything or choose a threshold). Alert thresholds were chosen on validation engines for 90% recall.
+Test engines: 142 of 709, held out whole. In the primary experiment below they were not used to fit anything or choose a threshold: alert thresholds were chosen on validation engines for 90% recall. (Some exploratory tables in the report do select on test; each says so.)
 
 | Method | Test recall (95% CI) | Test false alerts per 100 engines (95% CI) | Median warning cycles (95% CI) | Validation recall / false alerts per 100 |
 |---|---:|---:|---:|---:|
@@ -14,7 +14,21 @@ Test engines: 142 of 709 (held out whole, never used to fit anything or choose a
 | # | Pre-declared criterion | Result on test engines | Verdict |
 |---|---|---|---|
 | S1 | False alerts down at least 20% vs comparator (Composite health index), test recalls within 5 points | 60% (95% CI 0% to 100%); 2 vs 5 false alerts in 142 engines; test recall 0.87 vs 0.95 | **Missed** |
-| S2 | Lower end of the 95% interval of the reduction above 0 | lower end 0% | **Missed** |
+| S2 | Lower end of the 95% interval of the reduction above 0 (interval conditional on resamples with a comparator false alert) | lower end 0% | **Missed** |
 | S3 | Median warning cycles reported with an interval | 21 (model) vs 19 (comparator); difference 2.0 (-1.0 to 4.0) | Reported |
 | S4 | Test ECE of the calibrated boosting probabilities at most 0.05 | 0.004 (95% CI 0.001 to 0.010) | **Met** |
-| S5 | Lower mean test cost than the comparator at r = 20, each at its validation cost-minimising threshold (interval below 0) | 0.46 vs 0.45 per engine (recall 0.98 vs 0.99); difference 0.01 (-0.18 to 0.33) | **Missed** |
+| S5 | Lower mean test cost than the comparator at r = 20, each at its validation cost-minimising threshold (point estimate) | 0.46 vs 0.45 per engine (recall 0.98 vs 0.99); difference 0.01 (-0.18 to 0.33) | **Missed** |
+
+Supplementary readings, not the declared criteria:
+
+| Reading | Result | Verdict |
+|---|---|---|
+| S2, original run convention (clipped ratios, undefined scored 0 / -1) | lower end 0% | **Missed** |
+| S2, stricter reading used in the first write-up (S2 and S1) |  | **Missed** |
+| S5, stricter reading used in the first write-up (whole interval below 0) | interval -0.18 to 0.33 | **Missed** |
+
+- **Absolute difference (primary statistic):** 2 vs 5 false alerts, -2.1 per 100 engines (95% CI -4.9 to 0.0); caught 124 vs 135 of 142 failures (18 vs 7 missed).
+- **Relative reduction (secondary, conditional):** the interval above is computed only over bootstrap resamples where the comparator raised at least one false alert; in 13 of 2000 resamples it raised none and the ratio is undefined there. Ratios from this few events are unstable.
+- **Cost at the headline points (recall-target thresholds, r = 20):** total 362.0 vs 145.0 units, 2.55 vs 1.02 per engine; the model is cheaper only if a missed failure costs less than 0.27 false-alert units.
+- **Cost with cost-minimising thresholds (r = 20):** 0.46 vs 0.45 per engine.
+- Costs are an abstract model: a miss costs 20 false-alert units, inspection is assumed perfect, preventive maintenance is free (sensitivity in the report).

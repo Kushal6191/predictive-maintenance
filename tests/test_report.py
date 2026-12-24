@@ -13,10 +13,10 @@ ROOT = Path(__file__).resolve().parent.parent
 EV = ROOT / "evaluation"
 EXPECTED = (
     "report.md", "summary.json", "manifest.json", "frozen_thresholds.json", "results_block.md", "operating_points.csv",
-    "headline_vs_all_methods.csv", "matched_recall_curve.csv", "recall_target_sensitivity.csv", "cost_sweep.csv", "calibration.csv",
+    "headline_vs_all_methods.csv", "recall_floor_test_selected.csv", "recall_target_sensitivity.csv", "cost_sweep.csv", "calibration.csv",
     "calibration_bins.csv", "row_auc.csv", "ablation.csv", "importance.csv", "setting_sensitivity.csv", "resplits.csv",
     "error_by_subset.csv", "error_by_life.csv", "alert_events_test.csv", "missed_failures.csv", "engine_split.csv",
-    "threshold_curves.csv", "tradeoff.svg", "warning_cycles.svg", "calibration.svg", "cost.svg", "traces.svg", "resplits.svg",
+    "threshold_curves.csv", "paired_false_alerts_by_engine.csv", "warning_shares.csv", "cost_scenarios.csv", "cost_policy_rule_comparison.csv", "threshold_grid_resolution.csv", "recall_nonmonotone.csv", "supplementary_operating_points.csv", "supplementary_headline.csv", "calibration_detail.csv", "calibration_by_subset.csv", "tradeoff.svg", "warning_cycles.svg", "calibration.svg", "cost.svg", "traces.svg", "resplits.svg",
 )
 
 
@@ -118,3 +118,22 @@ def test_full_regeneration_reproduces_committed_outputs(tmp_path):
         build(tmp_path, CHANGES, mode="full")
     for f in sorted(p.name for p in (tmp_path / "evaluation").iterdir()):
         assert (tmp_path / "evaluation" / f).read_bytes() == (EV / f).read_bytes(), f
+
+
+def test_report_labels_test_selected_analyses_and_shows_both_cost_views(builds):
+    text = (builds[0] / "report.md").read_text()
+    for needle in ("exploratory, test-selected", "Supplementary readings, not the declared criteria", "Absolute difference (primary statistic)",
+                   "Cost at the headline points", "Cost with cost-minimising thresholds", "Break-even miss cost", "overlapping repeated holdouts",
+                   "Threshold-grid resolution", "Post-test amendment"):
+        assert needle in text, needle
+    body = text.split("## 10. Changes after seeing results")[0]  # the changes log may quote the retracted wording
+    for banned in ("conservative", "matched test recall", "The whole pipeline repeated"):
+        assert banned not in body, banned
+    sel = pd.read_csv(builds[0] / "recall_floor_test_selected.csv")
+    assert {"selected_threshold", "achieved_recall", "feasible_share", "recall_diff_vs_comparator"} <= set(sel.columns)
+
+
+def test_changes_log_keeps_the_chronology_and_does_not_confirm_the_alternative_tie_break():
+    assert "after** seeing the test result" in CHANGES and "was **not** used for any result here" in CHANGES
+    assert CHANGES.index("7. **Tie-break sensitivity") < CHANGES.index("9. **Bootstrap ratio")
+    assert "treat that row as a diagnosis, not a result" in CHANGES

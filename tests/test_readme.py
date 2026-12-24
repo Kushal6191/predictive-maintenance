@@ -36,12 +36,17 @@ def test_headline_numbers(S):
     has(
         f"{h['model_false_alerts']} false alerts ({f(h['model_fa_per_100'], 1)} per 100 engines)",
         f"the composite rule {h['comp_false_alerts']} ({f(h['comp_fa_per_100'], 1)} per 100)",
-        f"a {pct(h['reduction'])} reduction with a 95% interval of {pct(h['reduction_lo'])} to {pct(h['reduction_hi'])}",
+        f"the relative reduction is {pct(h['reduction'])} with a conditional 95% interval of {pct(h['reduction_lo'])} to {pct(h['reduction_hi'])}",
+        f"{f(h['fa_diff_per_100'], 1)} per 100 engines (95% CI {f(h['fa_diff_lo'], 1)} to {f(h['fa_diff_hi'], 1)})",
+        f"{h['model_missed']} failures against {h['comp_missed']}",
+        f"{int(h['model_cost_total'])} against {int(h['comp_cost_total'])} units ({f(h['model_cost_at_headline'], 2)} against {f(h['comp_cost_at_headline'], 2)} per engine)",
+        f"less than {f(h['breakeven_miss_cost'], 2)} false-alert units",
+        f"in {h['resamples_comparator_zero']} of {h['resamples']} bootstrap resamples",
         f"{f(h['model_recall'], 3)} and {f(h['comp_recall'], 3)}",
         f"a gap of {f(-100 * h['recall_gap'], 1)} points (interval {f(-100 * h['recall_gap_hi'], 1)} to {f(-100 * h['recall_gap_lo'], 1)} points)",
-        f"{h['model_false_alerts']} alerts against {h['comp_false_alerts']} in {S['test_engines']} test engines",
+        f"raised {h['model_false_alerts']} false alerts and caught {h['model_caught']} failures; the composite health-index rule raised {h['comp_false_alerts']} and caught {h['comp_caught']}",
         f"{f(h['model_median_warning'], 0)} cycles for the model and {f(h['comp_median_warning'], 0)} for the composite rule (difference {f(h['warn_diff'], 1)}, interval {f(h['warn_diff_lo'], 1)} to {f(h['warn_diff_hi'], 1)})",
-        f"expected calibration error {f(S['ece_gbm_rolling_test'], 3)}",
+        f"boosting probabilities on pooled test rows is {f(S['ece_gbm_rolling_test'], 3)}",
         f"cost {f(h['model_cost'], 2)} per engine against {f(h['comp_cost'], 2)}",
         f"(difference {f(h['cost_diff'], 2)}, interval {f(h['cost_diff_lo'], 2)} to {f(h['cost_diff_hi'], 2)})",
     )
@@ -63,15 +68,20 @@ def test_vs_other_methods():
     has(f"median {f(rt.loc['age_rule', 'test_median_warning'], 0)}")
 
 
-def test_matched_curve_read_off():
-    m = pd.read_csv(EV / "matched_recall_curve.csv")
-    get = lambda n, lv: m[(m["method"] == n) & (m["recall_level"] == lv)].iloc[0]  # noqa: E731
-    g, c, s = get("gbm_rolling", 0.9), get("composite_rule", 0.9), get("sensor_rule", 0.9)
-    has(
-        f"{f(100 * g['fa_per_engine'], 1)} false alerts per 100 engines",
-        f"{f(100 * s['fa_per_engine'], 1)} for the best single sensor",
-        f"{f(100 * c['fa_per_engine'], 1)} for the composite rule",
-    )
+def test_test_selected_read_off():
+    m = pd.read_csv(EV / "recall_floor_test_selected.csv")
+    get = lambda n: m[(m["method"] == n) & (m["recall_floor"] == 0.9)].iloc[0]  # noqa: E731
+    g, c, s = get("gbm_rolling"), get("composite_rule"), get("sensor_rule")
+    has(f"{int(g['false_alerts'])} false alerts at recall {f(g['achieved_recall'], 3)} for the model, {int(c['false_alerts'])} at {f(c['achieved_recall'], 3)} for the composite rule and {int(s['false_alerts'])} at {f(s['achieved_recall'], 3)} for the best single sensor")
+    assert "test-selected" in README or "test* recall floor" in README
+
+
+def test_post_test_numbers(S):
+    ex = S["exact_threshold_amendment"]
+    has(f"{ex['model_false_alerts']} vs {ex['comp_false_alerts']} false alerts but {ex['model_caught']} vs {ex['comp_caught']} caught")
+    wp = S["warning_paired"]
+    has(f"on the {wp['engines_caught_by_both']} engines both caught the paired median difference is {f(wp['paired_median_warning_diff'], 1)} cycles (interval {f(wp['paired_median_warning_diff_lo'], 1)} to {f(wp['paired_median_warning_diff_hi'], 1)})")
+    assert S["platt_min_coef"] > 0
 
 
 def test_error_analysis_numbers():
@@ -85,7 +95,7 @@ def test_error_analysis_numbers():
     miss = pd.read_csv(EV / "missed_failures.csv")
     m = miss[miss["method"] == "gbm_rolling"]
     assert set(m["subset"]) <= {"FD003", "FD004"}
-    n_no, n_late = int((m["outcome"] == "no alert").sum()), int((m["outcome"] == "late").sum())
+    n_no, n_late = int((m["outcome"] == "never alerted").sum()), int((m["outcome"] == "late only").sum())
     has(f"All {len(m)} missed failures are in FD003 and FD004", f"{n_no} were never alerted and {n_late} were alerted too late")
 
 

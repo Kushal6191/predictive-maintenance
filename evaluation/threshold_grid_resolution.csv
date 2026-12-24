@@ -1,0 +1,33 @@
+method,grid,thresholds,val_recall,val_false_alerts_per_engine,target_met,threshold,val_cost_at_cost_choice
+age_rule,300 quantiles (as run),298,0.9085,2.1972,True,141.0,3.1127
+age_rule,1000 quantiles,573,0.9085,2.1972,True,141.0,3.0704
+age_rule,3000 quantiles,883,0.9085,2.1972,True,141.0,3.0704
+age_rule,exhaustive (every distinct score),448,0.9085,2.1972,True,141.0,3.0704
+sensor_rule,300 quantiles (as run),255,0.9014,0.1056,True,1.7509,0.5282
+sensor_rule,1000 quantiles,608,0.9014,0.1056,True,1.7509,0.5282
+sensor_rule,3000 quantiles,1069,0.9014,0.1056,True,1.7509,0.5282
+sensor_rule,exhaustive (every distinct score),894,0.9014,0.1056,True,1.7509,0.5282
+smoothed_sensor_rule,300 quantiles (as run),290,0.9014,0.1338,True,1.0758,0.5775
+smoothed_sensor_rule,1000 quantiles,899,0.9014,0.1338,True,1.0814,0.5775
+smoothed_sensor_rule,3000 quantiles,2437,0.9014,0.1338,True,1.0816,0.5775
+smoothed_sensor_rule,exhaustive (every distinct score),22430,0.9014,0.1338,True,1.0838,0.5775
+composite_rule,300 quantiles (as run),300,0.9014,0.0423,True,1.1673,0.1479
+composite_rule,1000 quantiles,1000,0.9014,0.0423,True,1.1709,0.1268
+composite_rule,3000 quantiles,3000,0.9014,0.0423,True,1.1688,0.1268
+composite_rule,exhaustive (every distinct score),31124,0.9014,0.0423,True,1.171,0.1268
+logreg_current,300 quantiles (as run),300,0.9225,0.0282,True,3.6512,0.2465
+logreg_current,1000 quantiles,1000,0.9014,0.0282,True,3.7104,0.2465
+logreg_current,3000 quantiles,3000,0.9014,0.0282,True,3.7138,0.2394
+logreg_current,exhaustive (every distinct score),31124,0.9014,0.0282,True,3.7161,0.2394
+logreg_rolling,300 quantiles (as run),300,0.9014,0.007,True,8.9721,0.0141
+logreg_rolling,1000 quantiles,1000,0.9014,0.007,True,8.963,0.0141
+logreg_rolling,3000 quantiles,3000,0.9014,0.007,True,9.0059,0.0141
+logreg_rolling,exhaustive (every distinct score),31124,0.9014,0.007,True,9.0167,0.0141
+gbm_current,300 quantiles (as run),300,0.9014,0.0,True,4.1657,0.0775
+gbm_current,1000 quantiles,998,0.9014,0.0,True,4.1592,0.0775
+gbm_current,3000 quantiles,2989,0.9014,0.0,True,4.1681,0.0775
+gbm_current,exhaustive (every distinct score),30999,0.9014,0.0,True,4.1681,0.0775
+gbm_rolling,300 quantiles (as run),298,0.9014,0.0,True,6.3688,0.0141
+gbm_rolling,1000 quantiles,983,0.9014,0.0,True,6.3755,0.0141
+gbm_rolling,3000 quantiles,2910,0.9014,0.0,True,6.3766,0.0141
+gbm_rolling,exhaustive (every distinct score),30987,0.9014,0.0,True,6.3776,0.0141

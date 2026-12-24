@@ -81,7 +81,7 @@ def tradeoff(R: dict, path: Path) -> None:
     ax.set_yticklabels(["0", "1", "10", "100", "1000"])
     ax.set_xlabel("Failure recall on test engines (curve read off the test set, not a test result for a chosen threshold)", fontsize=8.5)
     ax.set_ylabel("False alerts per 100 engines (log scale above 1)")
-    ax.set_title("Test engines: fewest false alerts at each recall, over all thresholds\n(dots: the threshold chosen on validation for the recall target)", loc="left", fontsize=10)
+    ax.set_title("Test engines: fewest test false alerts at each test recall floor (selected on test, exploratory)\n(dots: the threshold chosen on validation for the recall target)", loc="left", fontsize=10)
     ax.legend(frameon=False, fontsize=8.5, loc="center left", bbox_to_anchor=(1.01, 0.5))
     _save(fig, path)
 
@@ -203,7 +203,7 @@ def resplits(R: dict, path: Path) -> None:
     ax.set_xticklabels([str(s) for s in d["split_seed"]], rotation=90, fontsize=8)
     ax.set_xlabel("Split seed")
     ax.set_ylabel("Test false alerts per 100 engines")
-    ax.set_title("Same pipeline on other random engine splits (descriptive)", loc="left", fontsize=10.5)
+    ax.set_title("Repeated holdouts of the model-vs-rule comparison (overlapping, descriptive)", loc="left", fontsize=10.5)
     ax.legend(frameon=False, fontsize=8.5, loc="upper left")
     _save(fig, path)
 

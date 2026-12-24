@@ -13,7 +13,7 @@ The data are produced by a physics-based simulator, not recorded from physical e
 | FD003 | 100 | 24,720 | 1 | HPC and fan degradation |
 | FD004 | 249 | 61,249 | 6 | HPC and fan degradation |
 
-The counts in this table were computed from the files (see `tests/test_data.py`). NASA's `readme.txt` lists 248 training trajectories for FD004 and 249 test trajectories; the file has 249 training engines, so the readme appears to have the two numbers swapped. The data were used as found.
+The counts in this table were computed from the committed files (parsed engine counts: FD001 100, FD002 260, FD003 100, FD004 249; see `tests/test_data.py`). NASA's `readme.txt` lists 248 training and 249 test trajectories for FD004. The file here has 249 training engines. As an extra check I counted engines in the upstream mirror's `test_FD004.txt` (not committed, not used in this project): it has 248, so the readme's two FD004 numbers are swapped relative to the files. This was verified from the mirror's files only; I could not check NASA's own server. The data were used as found.
 
 The official `test_FD00x.txt` files (truncated trajectories) and `RUL_FD00x.txt` files are **not used**. Alerts need the full path to failure to be scored, which only the training files contain.
 

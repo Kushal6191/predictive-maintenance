@@ -19,7 +19,8 @@ from .config import DEFAULT, Config
 from .data import load_fleet, validate_fleet
 from .experiment import ABLATIONS, MethodRun, Prepared, fit_gbm_variant, pick_comparator, prepare, run_methods, run_scorer
 from .features import GROUPS
-from .models import ALL_METHODS, LABELS, RULE_METHODS, sigmoid
+from .alerts import exact_grid, threshold_grid
+from .models import ALL_METHODS, EXTRA_METHODS, LABELS, RULE_METHODS, sigmoid
 from .splits import split_engines
 
 PRIMARY = "gbm_rolling"
@@ -90,7 +91,7 @@ def compute_all(mode: str = "full") -> dict:
     R["vs_all"] = pd.DataFrame(
         [{**{"baseline": n}, **an.headline(runs[PRIMARY], runs[n], boot, cfg)} for n in ALL_METHODS if n != PRIMARY]
     )
-    R["matched_curve"] = an.matched_recall_curve(runs, boot, MATCH_LEVELS)
+    R["matched_curve"] = an.floor_selected_on_test(runs, comp, boot, MATCH_LEVELS)
 
     # recall-target sensitivity: comparator re-picked on validation each time
     rows = []
@@ -199,7 +200,8 @@ def compute_all(mode: str = "full") -> dict:
     for i in range(cfg.n_resplits):
         seed = 1000 + i
         h, rr, cm = headline_run(cfg, fleet, None, split_seed=seed)
-        rows.append({"split_seed": seed, "comparator": cm, **h})
+        rows.append({"split_seed": seed, "comparator": cm, "comparator_zero_false_alerts": h["comp_false_alerts"] == 0,
+                     "platt_coef": rr[PRIMARY].scorer.info["platt_coef"], **h})
     R["resplits"] = pd.DataFrame(rows)
 
     # error analysis at the recall-target operating points
@@ -222,13 +224,74 @@ def compute_all(mode: str = "full") -> dict:
         ev.append(e.drop(columns=["engine_idx"]))
     R["events"] = pd.concat(ev, ignore_index=True)
     miss = []
+    evs = R["events"]
     for n in (PRIMARY, comp):
         r = runs[n]
         caught = r.test.caught[:, r.recall_choice.index]
         for k in np.flatnonzero(~caught):
-            miss.append({"method": n, "engine": str(test.engines[k]), "subset": str(subset[k]), "life_cycles": int(life[k]),
-                         "outcome": "late" if ((R["events"]["method"] == n) & (R["events"]["engine"] == test.engines[k]) & (R["events"]["kind"] == "late")).any() else "no alert"})
+            kinds = set(evs[(evs["method"] == n) & (evs["engine"] == test.engines[k])]["kind"])
+            cat = ("false alerts, then late" if {"false", "late"} <= kinds else "late only" if "late" in kinds
+                   else "false alerts only" if "false" in kinds else "never alerted")
+            miss.append({"method": n, "engine": str(test.engines[k]), "subset": str(subset[k]), "life_cycles": int(life[k]), "outcome": cat})
     R["missed"] = pd.DataFrame(miss, columns=["method", "engine", "subset", "life_cycles", "outcome"])
+
+    # ---- added after the test run (reviewer findings): all exploratory or corrective, none changes the primary result
+    # H4/M8: both cost views, break-even miss cost, cost-model sensitivity
+    R["cost_scenarios"] = pd.concat([an.cost_scenarios(runs[PRIMARY], runs[comp], cfg, pol) for pol in ("recall_target", "cost")], ignore_index=True)
+    R["cost_policy_rule"] = an.cost_policy_rule_comparison(runs, PRIMARY, RULE_METHODS, boot, cfg)
+    # H5: sparse events
+    R["paired_fa"], R["sparse"] = an.sparse_event_summary(runs[PRIMARY], runs[comp], test.engines, subset, cfg)
+    # M5: warning shares and paired warning gap
+    R["warning_shares"], R["warning_paired"] = an.warning_extras(runs, PRIMARY, comp, boot)
+    # M3: recall is not monotone in the threshold (validation outcomes)
+    R["nonmonotone"] = pd.DataFrame([{"method": n, **an.recall_nonmonotone(r.val)} for n, r in runs.items()])
+    # H6: threshold-grid resolution, validation only; and the exact-breakpoint amendment (post-test)
+    gr = []
+    for n, r in runs.items():
+        sv = r.score_val
+        for label, g in (("300 quantiles (as run)", threshold_grid(sv, 300)), ("1000 quantiles", threshold_grid(sv, 1000)), ("3000 quantiles", threshold_grid(sv, 3000)), ("exhaustive (every distinct score)", exact_grid(sv))):
+            o = compute_outcomes(sv, prep.tables["val"].rul, prep.tables["val"].bounds, g, cfg)
+            ch = choose_recall_target(o, cfg.recall_target)
+            from .alerts import choose_min_cost
+            cm_ = choose_min_cost(o, cfg.cost_ratio)
+            gr.append({"method": n, "grid": label, "thresholds": len(g), "val_recall": float(o.recall()[ch.index]), "val_false_alerts_per_engine": float(o.fa_per_engine()[ch.index]),
+                       "target_met": ch.target_met, "threshold": ch.threshold, "val_cost_at_cost_choice": float(o.cost(cfg.cost_ratio)[cm_.index])})
+    R["grid_resolution"] = pd.DataFrame(gr)
+    ex_runs = {n: run_scorer(runs[n].scorer, prep, exact=True) for n in RULE_METHODS + (PRIMARY,)}
+    ex_comp = pick_comparator(ex_runs)
+    R["exact"] = {"comparator": ex_comp, "headline": {**an.headline(ex_runs[PRIMARY], ex_runs[ex_comp], boot, cfg), **an.cost_comparison(ex_runs[PRIMARY], ex_runs[ex_comp], boot, cfg)},
+                  "same_choice": {n: bool(ex_runs[n].recall_choice.threshold == runs[n].recall_choice.threshold) for n in ex_runs}}
+    del ex_runs
+    # M1/M6: supplementary models, test-evaluated but not used to select anything
+    xruns = run_methods(prep, EXTRA_METHODS)
+    R["supp_ops"] = an.operating_point_rows(xruns, boot, cfg, "recall_target")
+    supp = []
+    for n, xr in xruns.items():
+        for other in (comp, PRIMARY):
+            pair = {**runs, **xruns}
+            supp.append({"candidate": n, "against": other, **an.headline(xr, pair[other], boot, cfg)})
+    R["supp_headline"] = pd.DataFrame(supp)
+    R["tuned_info"] = xruns["tuned_rule"].scorer.info
+    allruns = {**runs, **xruns}
+    # M4: calibration detail
+    crow, srow = [], []
+    for n in ("logreg_current", "logreg_rolling", "gbm_current", "gbm_rolling", "gbm_rolling_actionable"):
+        r = allruns[n]
+        sc = r.scorer
+        prob, logit = sc.proba(test), sc.score(test)
+        eng = np.repeat(np.arange(len(test.bounds)), test.bounds[:, 1] - test.bounds[:, 0])
+        ev_n = an.alert_events(r.score_test, test.rul, test.bounds, r.recall_choice.threshold, cfg)
+        scopes = {"all rows": np.ones(len(prob), bool), "actionable rows (RUL >= min lead)": test.rul >= cfg.min_lead,
+                  "in-service rows (up to first catch or late alert)": an.in_service_mask(ev_n, test.bounds),
+                  "rows near the alert threshold (log-odds within 1)": np.abs(logit - r.recall_choice.threshold) <= 1.0}
+        for sname, mk in scopes.items():
+            for wt in (False, True):
+                crow.append({"method": n, "scope": sname, "weighting": "engine" if wt else "row", **an.calib_stats(prob, test.y, eng, mk, wt)})
+        for sub in sorted(set(test.subset)):
+            srow.append({"method": n, "subset": sub, **an.calib_stats(prob, test.y, eng, test.subset == sub)})
+    R["calibration_detail"] = pd.DataFrame(crow)
+    R["calibration_subset"] = pd.DataFrame(srow)
+    R["platt_min_coef"] = min(r.scorer.info["platt_coef"] for r in allruns.values() if "platt_coef" in r.scorer.info)
     R["test_engines"] = pd.DataFrame({"engine": test.engines, "subset": subset, "life_cycles": life, "life_group": terc})
     R["split_table"] = pd.DataFrame(sorted(prep.split.items()), columns=["engine", "split"])
     R["sensors"] = prep.norm.sensors_

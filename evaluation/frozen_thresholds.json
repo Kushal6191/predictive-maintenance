@@ -41,13 +41,14 @@
    "10": 2.704753,
    "100": 2.704753,
    "20": 2.704753,
-   "5": 2.704753,
+   "5": 3.103248,
    "50": 2.704753
   },
   "info": {
    "n_features": 18,
    "platt_coef": 0.884466,
-   "platt_intercept": -0.080863
+   "platt_intercept": -0.080863,
+   "platt_monotone": true
   },
   "recall_target_threshold": 4.165701,
   "target_met_on_validation": true
@@ -63,7 +64,8 @@
   "info": {
    "n_features": 103,
    "platt_coef": 1.018381,
-   "platt_intercept": 0.047854
+   "platt_intercept": 0.047854,
+   "platt_monotone": true
   },
   "recall_target_threshold": 6.368828,
   "target_met_on_validation": true
@@ -79,7 +81,8 @@
   "info": {
    "n_features": 18,
    "platt_coef": 0.978211,
-   "platt_intercept": 0.122757
+   "platt_intercept": 0.122757,
+   "platt_monotone": true
   },
   "recall_target_threshold": 3.651217,
   "target_met_on_validation": true
@@ -95,7 +98,8 @@
   "info": {
    "n_features": 103,
    "platt_coef": 0.906212,
-   "platt_intercept": -0.041234
+   "platt_intercept": -0.041234,
+   "platt_monotone": true
   },
   "recall_target_threshold": 8.972124,
   "target_met_on_validation": true

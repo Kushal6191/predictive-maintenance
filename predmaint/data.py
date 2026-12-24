@@ -76,7 +76,7 @@ def validate_fleet(df: pd.DataFrame) -> None:
     g = df.groupby("engine")["cycle"]
     if not (g.min() == 1).all():
         raise ValueError("an engine does not start at cycle 1")
-    if not (g.max() == g.count()).all():
+    if not (g.max() == g.count()).all() or not (df.groupby("engine")["cycle"].diff().dropna() == 1).all():
         raise ValueError("an engine has missing or duplicated cycles")
     if not df.equals(df.sort_values(["engine", "cycle"], kind="mergesort").reset_index(drop=True)):
         raise ValueError("fleet is not sorted by (engine, cycle)")

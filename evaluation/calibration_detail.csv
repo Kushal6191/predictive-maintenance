@@ -1,0 +1,41 @@
+method,scope,weighting,ece,effective_bins,brier,log_loss,slope,intercept,rows,engines
+logreg_current,all rows,row,0.0178,10,0.0535,0.1836,0.9878,-0.3301,32404,142
+logreg_current,all rows,engine,0.0078,10,0.0572,0.1944,0.9878,-0.3301,32404,142
+logreg_current,actionable rows (RUL >= min lead),row,0.0191,10,0.0559,0.1915,0.9752,-0.3471,30984,142
+logreg_current,actionable rows (RUL >= min lead),engine,0.0082,10,0.0602,0.204,0.9752,-0.3471,30984,142
+logreg_current,in-service rows (up to first catch or late alert),row,0.0237,10,0.0596,0.2024,0.9084,-0.4614,28797,142
+logreg_current,in-service rows (up to first catch or late alert),engine,0.0157,10,0.0636,0.2143,0.9084,-0.4614,28797,142
+logreg_current,rows near the alert threshold (log-odds within 1),row,0.0158,10,0.0411,0.1769,0.7159,0.598,1744,142
+logreg_current,rows near the alert threshold (log-odds within 1),engine,0.0083,10,0.0276,0.128,0.7159,0.598,1744,142
+logreg_rolling,all rows,row,0.0088,10,0.0264,0.1209,0.8088,-0.4208,32404,142
+logreg_rolling,all rows,engine,0.0069,10,0.0275,0.1178,0.8088,-0.4208,32404,142
+logreg_rolling,actionable rows (RUL >= min lead),row,0.0092,10,0.0276,0.1265,0.8086,-0.4211,30984,142
+logreg_rolling,actionable rows (RUL >= min lead),engine,0.0101,10,0.0289,0.1235,0.8086,-0.4211,30984,142
+logreg_rolling,in-service rows (up to first catch or late alert),row,0.0096,10,0.0287,0.1314,0.8082,-0.4216,29812,142
+logreg_rolling,in-service rows (up to first catch or late alert),engine,0.0105,10,0.0301,0.1293,0.8082,-0.4216,29812,142
+logreg_rolling,rows near the alert threshold (log-odds within 1),row,0.0143,10,0.0143,0.1302,-0.3987,7.8177,697,142
+logreg_rolling,rows near the alert threshold (log-odds within 1),engine,0.0079,10,0.008,0.0731,-0.3987,7.8177,697,142
+gbm_current,all rows,row,0.0111,10,0.0439,0.146,1.103,-0.2077,32404,142
+gbm_current,all rows,engine,0.0058,10,0.0471,0.1549,1.103,-0.2077,32404,142
+gbm_current,actionable rows (RUL >= min lead),row,0.0121,10,0.0459,0.1521,1.0884,-0.221,30984,142
+gbm_current,actionable rows (RUL >= min lead),engine,0.0055,10,0.0495,0.1624,1.0884,-0.221,30984,142
+gbm_current,in-service rows (up to first catch or late alert),row,0.0137,10,0.048,0.158,1.061,-0.2498,29609,142
+gbm_current,in-service rows (up to first catch or late alert),engine,0.008,10,0.0519,0.1691,1.061,-0.2498,29609,142
+gbm_current,rows near the alert threshold (log-odds within 1),row,0.0097,10,0.0194,0.099,0.1324,3.3639,2237,140
+gbm_current,rows near the alert threshold (log-odds within 1),engine,0.0104,10,0.0083,0.0515,0.1324,3.3639,2237,140
+gbm_rolling,all rows,row,0.0036,10,0.0222,0.0794,0.9161,-0.176,32404,142
+gbm_rolling,all rows,engine,0.0012,10,0.0232,0.0815,0.9161,-0.176,32404,142
+gbm_rolling,actionable rows (RUL >= min lead),row,0.0039,10,0.0232,0.0829,0.9092,-0.1852,30984,142
+gbm_rolling,actionable rows (RUL >= min lead),engine,0.0023,10,0.0244,0.0855,0.9092,-0.1852,30984,142
+gbm_rolling,in-service rows (up to first catch or late alert),row,0.0042,10,0.0242,0.0865,0.9071,-0.1843,29725,142
+gbm_rolling,in-service rows (up to first catch or late alert),engine,0.0024,10,0.0255,0.0892,0.9071,-0.1843,29725,142
+gbm_rolling,rows near the alert threshold (log-odds within 1),row,0.0111,10,0.013,0.083,0.6685,0.1032,2148,139
+gbm_rolling,rows near the alert threshold (log-odds within 1),engine,0.0045,10,0.0064,0.0417,0.6685,0.1032,2148,139
+gbm_rolling_actionable,all rows,row,0.0034,10,0.0221,0.0786,0.9255,-0.1636,32404,142
+gbm_rolling_actionable,all rows,engine,0.0013,10,0.0232,0.0809,0.9255,-0.1636,32404,142
+gbm_rolling_actionable,actionable rows (RUL >= min lead),row,0.0038,10,0.0231,0.0819,0.9161,-0.1803,30984,142
+gbm_rolling_actionable,actionable rows (RUL >= min lead),engine,0.0025,10,0.0243,0.0847,0.9161,-0.1803,30984,142
+gbm_rolling_actionable,in-service rows (up to first catch or late alert),row,0.0039,10,0.0243,0.086,0.9137,-0.1752,29548,142
+gbm_rolling_actionable,in-service rows (up to first catch or late alert),engine,0.0025,10,0.0257,0.0892,0.9137,-0.1752,29548,142
+gbm_rolling_actionable,rows near the alert threshold (log-odds within 1),row,0.0133,10,0.0153,0.0896,1.3418,-3.6573,2078,139
+gbm_rolling_actionable,rows near the alert threshold (log-odds within 1),engine,0.0044,10,0.0066,0.0401,1.3418,-3.6573,2078,139

@@ -65,8 +65,26 @@ def results_block(R: dict) -> str:
     t1 = md_table(rows, ["Method", "Test recall (95% CI)", "Test false alerts per 100 engines (95% CI)", "Median warning cycles (95% CI)", "Validation recall / false alerts per 100"])
     sc = _scorecard(R)
     return (
-        f"Test engines: {h['engines']} of {len(R['split_table'])} (held out whole, never used to fit anything or choose a threshold). "
-        f"Alert thresholds were chosen on validation engines for {cfg.recall_target:.0%} recall.\n\n{t1}\n\n{sc}"
+        f"Test engines: {h['engines']} of {len(R['split_table'])}, held out whole. In the primary experiment below they were not used to fit anything or choose a threshold: "
+        f"alert thresholds were chosen on validation engines for {cfg.recall_target:.0%} recall. (Some exploratory tables in the report do select on test; each says so.)\n\n{t1}\n\n{sc}\n\n{_headline_lines(R)}"
+    )
+
+
+def _headline_lines(R: dict) -> str:
+    """Absolute difference first, both cost views, break-even; the ratio is secondary and conditional."""
+    cfg, h = R["cfg"], R["headline"]
+    be = h["breakeven_miss_cost"]
+    be_txt = (f"the model is cheaper only if a missed failure costs less than {_f(be, 2)} false-alert units" if np.isfinite(be)
+              else "no break-even miss cost exists (the model does not trade extra misses for fewer false alerts)")
+    return (
+        f"- **Absolute difference (primary statistic):** {h['model_false_alerts']} vs {h['comp_false_alerts']} false alerts, {_f(h['fa_diff_per_100'], 1)} per 100 engines (95% CI {_ci(h['fa_diff_lo'], h['fa_diff_hi'], 1)}); "
+        f"caught {h['model_caught']} vs {h['comp_caught']} of {h['model_caught'] + h['model_missed']} failures ({h['model_missed']} vs {h['comp_missed']} missed).\n"
+        f"- **Relative reduction (secondary, conditional):** the interval above is computed only over bootstrap resamples where the comparator raised at least one false alert; "
+        f"in {h['resamples_comparator_zero']} of {h['resamples']} resamples it raised none and the ratio is undefined there. Ratios from this few events are unstable.\n"
+        f"- **Cost at the headline points (recall-target thresholds, r = {cfg.cost_ratio:g}):** total {h['model_cost_total']} vs {h['comp_cost_total']} units, "
+        f"{_f(h['model_cost_at_headline'])} vs {_f(h['comp_cost_at_headline'])} per engine; {be_txt}.\n"
+        f"- **Cost with cost-minimising thresholds (r = {cfg.cost_ratio:g}):** {_f(h['model_cost'])} vs {_f(h['comp_cost'])} per engine.\n"
+        f"- Costs are an abstract model: a miss costs {cfg.cost_ratio:g} false-alert units, inspection is assumed perfect, preventive maintenance is free (sensitivity in the report)."
     )
 
 
@@ -84,12 +102,18 @@ def _scorecard(R: dict) -> str:
     )
     rows = [
         ["S1", f"False alerts down at least {cfg.target_reduction:.0%} vs comparator ({_name(R['comparator'])}), test recalls within {cfg.recall_tolerance * 100:.0f} points", reduction_txt, yes(h["s1_met"])],
-        ["S2", "Lower end of the 95% interval of the reduction above 0", f"lower end {_pct(h['reduction_lo'])}", yes(h["s2_met"])],
+        ["S2", "Lower end of the 95% interval of the reduction above 0 (interval conditional on resamples with a comparator false alert)", f"lower end {_pct(h['reduction_lo'])}", yes(h["s2_met"])],
         ["S3", "Median warning cycles reported with an interval", f"{_f(h['model_median_warning'], 0)} (model) vs {_f(h['comp_median_warning'], 0)} (comparator); difference {_f(h['warn_diff'], 1)} ({_ci(h['warn_diff_lo'], h['warn_diff_hi'], 1)})", "Reported"],
         ["S4", f"Test ECE of the calibrated boosting probabilities at most {cfg.ece_target}", f"{_f(c['ece'], 3)} (95% CI {_ci(c['ece_lo'], c['ece_hi'], 3)})", yes(s4)],
-        ["S5", f"Lower mean test cost than the comparator at r = {cfg.cost_ratio:g}, each at its validation cost-minimising threshold (interval below 0)", f"{_f(h['model_cost'])} vs {_f(h['comp_cost'])} per engine (recall {_f(h['model_cost_recall'])} vs {_f(h['comp_cost_recall'])}); difference {_f(h['cost_diff'])} ({_ci(h['cost_diff_lo'], h['cost_diff_hi'])})", yes(h["s5_met"])],
+        ["S5", f"Lower mean test cost than the comparator at r = {cfg.cost_ratio:g}, each at its validation cost-minimising threshold (point estimate)", f"{_f(h['model_cost'])} vs {_f(h['comp_cost'])} per engine (recall {_f(h['model_cost_recall'])} vs {_f(h['comp_cost_recall'])}); difference {_f(h['cost_diff'])} ({_ci(h['cost_diff_lo'], h['cost_diff_hi'])})", yes(h["s5_met"])],
     ]
-    return md_table(rows, ["#", "Pre-declared criterion", "Result on test engines", "Verdict"], ["l", "l", "l", "l"])
+    t = md_table(rows, ["#", "Pre-declared criterion", "Result on test engines", "Verdict"], ["l", "l", "l", "l"])
+    sup = [
+        ["S2, original run convention (clipped ratios, undefined scored 0 / -1)", f"lower end {_pct(h['reduction_orig_lo'])}", yes(h["s2_met_original_convention"])],
+        ["S2, stricter reading used in the first write-up (S2 and S1)", "", yes(h["s2_strict"])],
+        ["S5, stricter reading used in the first write-up (whole interval below 0)", f"interval {_ci(h['cost_diff_lo'], h['cost_diff_hi'])}", yes(h["s5_strict"])],
+    ]
+    return t + "\n\nSupplementary readings, not the declared criteria:\n\n" + md_table(sup, ["Reading", "Result", "Verdict"], ["l", "l", "l"])
 
 
 # ---------------------------------------------------------------- full report
@@ -114,17 +138,11 @@ def report_md(R: dict, changes: str) -> str:
         f"Reading S1: the model raised {h['model_false_alerts']} false alerts ({_f(h['model_fa_per_100'], 1)} per 100 engines) and the comparator {h['comp_false_alerts']} "
         f"({_f(h['comp_fa_per_100'], 1)} per 100). The difference is {_f(h['fa_diff_per_100'], 1)} per 100 engines (95% CI {_ci(h['fa_diff_lo'], h['fa_diff_hi'], 1)}). "
         f"Test recall differs by {_f(100 * h['recall_gap'], 1)} points (95% CI {_ci(100 * h['recall_gap_lo'], 100 * h['recall_gap_hi'], 1)}). "
-        f"In {h['resamples_comparator_zero']} of {h['resamples']} bootstrap resamples the comparator raised no false alerts; those resamples are scored as described in `predmaint/analysis.py::reduction_samples`.\n"
+        f"In {h['resamples_comparator_zero']} of {h['resamples']} bootstrap resamples the comparator raised no false alerts and the ratio is undefined; the interval for the reduction is conditional on the other resamples (the earlier clipped version is kept as `reduction_orig_*` in `summary.json`).\n\n" + _headline_lines(R) + "\n"
     )
     out.append("## 3. Operating points at the recall target (thresholds chosen on validation)\n\n" + results_block(R).split("\n\n", 1)[1].split("\n\n")[0] + "\n")
     out.append(_vs_all(R))
-    out.append("### Curve read-off at matched test recall (descriptive; the threshold is picked on test here)\n")
-    mc = R["matched_curve"]
-    rows = []
-    for n in runs:
-        d = mc[mc["method"] == n].set_index("recall_level")
-        rows.append([_name(n)] + [f"{_f(100 * d.loc[lv, 'fa_per_engine'], 1)} ({_ci(100 * d.loc[lv, 'fa_lo'], 100 * d.loc[lv, 'fa_hi'], 1)})" for lv in d.index])
-    out.append(md_table(rows, ["Method"] + [f"False alerts per 100 engines at test recall ≥ {lv:.2f}" for lv in sorted(mc["recall_level"].unique())]) + "\n")
+    out.append(_floor(R))
     out.append("![False alerts against recall](tradeoff.svg)\n\n![Warning cycles](warning_cycles.svg)\n")
     out.append("## 4. Cost framing\n")
     out.append(_cost(R))
@@ -136,8 +154,110 @@ def report_md(R: dict, changes: str) -> str:
     out.append(_sens(R))
     out.append("## 8. Error analysis\n")
     out.append(_errors(R))
-    out.append("## 9. Changes after seeing results\n\n" + changes + "\n")
+    out.append("## 9. Review follow-ups (all added after the test run)\n")
+    out.append(_review(R))
+    out.append("## 10. Changes after seeing results\n\n" + changes + "\n")
     return "\n".join(out)
+
+
+def _floor(R: dict) -> str:
+    mc = R["matched_curve"]
+    rows = []
+    for _, r in mc.iterrows():
+        if not r["feasible"]:
+            rows.append([_name(r["method"]), f"{r['recall_floor']:.2f}", "infeasible", "", "", "", ""])
+            continue
+        rows.append([_name(r["method"]), f"{r['recall_floor']:.2f}", f"{_f(r['selected_threshold'], 2)}", _f(r["achieved_recall"]), str(int(r["false_alerts"])),
+                     f"{_f(r['fa_diff_vs_comparator_per_100'], 1)} ({_ci(r['fa_diff_lo_per_100'], r['fa_diff_hi_per_100'], 1)})", f"{_f(100 * r['recall_diff_vs_comparator'], 1)} points"])
+    return ("### Minimum empirical test false alerts subject to a recall floor (exploratory, test-selected)\n\n"
+            "For each method and floor, the threshold with the fewest **test** false alerts among thresholds whose **test** recall reaches the floor (ties: highest threshold). "
+            "The threshold is chosen on the same engines that are scored, so the false-alert counts are optimistic and the bootstrap interval re-optimises inside each resample. "
+            "It is a read-off of the curves, not a matched-recall comparison. Achieved recall and the recall difference against the comparator are shown because they differ from the floor.\n\n"
+            + md_table(rows, ["Method", "Recall floor", "Selected log-odds threshold", "Achieved test recall", "Test false alerts", "False alerts per 100 minus comparator (95% CI)", "Recall minus comparator"], ["l", "r", "r", "r", "r", "r", "r"])
+            + "\n\nFeasibility across bootstrap resamples (share of resamples where the floor is reachable) is in `recall_floor_test_selected.csv`.\n\n")
+
+
+def _review(R: dict) -> str:
+    cfg, h, comp = R["cfg"], R["headline"], R["comparator"]
+    o = []
+    # sparse events
+    sp = R["sparse"]
+    o.append("### 9.1 Sparse events: who raised the false alerts\n")
+    o.append(
+        f"Model: {sp['model_false_alerts']} false alerts in {sp['model_engines_with_false_alert']} engines (exact Poisson 95% interval {_f(sp['model_fa_per_100_exact_lo'], 1)} to {_f(sp['model_fa_per_100_exact_hi'], 1)} per 100 engines). "
+        f"Comparator: {sp['comp_false_alerts']} in {sp['comp_engines_with_false_alert']} engines ({_f(sp['comp_fa_per_100_exact_lo'], 1)} to {_f(sp['comp_fa_per_100_exact_hi'], 1)} per 100). "
+        f"Engines with a false alert from both: {sp['engines_with_false_alert_in_both']}. Leaving out one test engine at a time, the absolute difference ranges from {sp['loo_difference_min']} to {sp['loo_difference_max']} alerts "
+        f"and the reduction from {_pct(sp['loo_reduction_min'])} to {_pct(sp['loo_reduction_max'])} (most influential engine {sp['loo_worst_engine']}). "
+        "A bootstrap cannot create false alerts the model never raised, so resamples with zero model alerts understate its uncertainty. Per-engine counts: `paired_false_alerts_by_engine.csv`.\n")
+    # warning
+    wp, ws = R["warning_paired"], R["warning_shares"]
+    rows = [[_name(r["method"]), str(int(r["caught"])), *[_pct(r[c]) for c in ws.columns[2:]]] for _, r in ws.iterrows()]
+    o.append("### 9.2 Warning time on comparable engines\n")
+    o.append(f"The headline medians condition on different catch sets ({h['model_caught']} vs {h['comp_caught']} engines). On the {wp['engines_caught_by_both']} engines both caught, the paired median warning difference (model minus comparator) is {_f(wp['paired_median_warning_diff'], 1)} cycles "
+             f"(95% CI {_ci(wp['paired_median_warning_diff_lo'], wp['paired_median_warning_diff_hi'], 1)}); {wp['model_only']} engines were caught only by the model and {wp['comp_only']} only by the comparator.\n\n"
+             + md_table(rows, ["Method", "Failures caught"] + [str(c).replace("_", " ") for c in ws.columns[2:]]) + "\n\nShares are of all failures (a missed failure counts as no warning); the bootstrap interval resamples engines.\n")
+    # cost
+    be = h["breakeven_miss_cost"]
+    o.append("### 9.3 Cost: both policies, break-even and sensitivity\n")
+    o.append(f"At the recall-target headline points the model costs {h['model_cost_total']} vs {h['comp_cost_total']} units in total ({_f(h['model_cost_at_headline'])} vs {_f(h['comp_cost_at_headline'])} per engine at r = {cfg.cost_ratio:g}); "
+             f"difference {_f(h['cost_at_headline_diff'])} (95% CI {_ci(h['cost_at_headline_diff_lo'], h['cost_at_headline_diff_hi'])}). Break-even miss cost: {_f(be, 2) if np.isfinite(be) else 'none'}. "
+             f"With thresholds that minimise validation cost the two are {_f(h['model_cost'])} vs {_f(h['comp_cost'])} per engine (difference {_f(h['cost_diff'])}, CI {_ci(h['cost_diff_lo'], h['cost_diff_hi'])}).\n\n")
+    d = R["cost_policy_rule"]
+    rows = [[f"{r['cost_ratio']:g}", _name(r["rule_chosen_on_validation"]), _f(r["model_cost"]), _f(r["rule_cost"]), f"{_f(r['difference'])} ({_ci(r['diff_lo'], r['diff_hi'])})"] for _, r in d.iterrows()]
+    o.append("Secondary comparison: at each r the rule baseline is the one with the lowest validation cost at that r (the declared S5 keeps the recall-target comparator).\n\n"
+             + md_table(rows, ["r", "Rule chosen on validation", "Model cost", "Rule cost", "Difference (95% CI)"]) + "\n")
+    d = R["cost_scenarios"]
+    rows = [[r["policy"].replace("_", " "), f"{r['planned_repair_cost']:g}", f"{r['inspection_accuracy']:g}", f"{r['life_cost_per_cycle']:g}", _f(r["model_cost_per_engine"]), _f(r["comparator_cost_per_engine"]), _f(r["difference"])] for _, r in d.iterrows()]
+    o.append("The cost model is abstract and assumes perfect inspection. Sensitivity to the cost of planned repair on a catch, to inspection accuracy, and to lost life per cycle of early warning (false-alert units), one factor at a time:\n\n"
+             + md_table(rows, ["Policy", "Planned repair cost", "Inspection accuracy", "Lost life per cycle", "Model cost / engine", "Comparator cost / engine", "Difference"]) + "\n")
+    # grid
+    g = R["grid_resolution"]
+    rows = [[_name(r["method"]), r["grid"], str(int(r["thresholds"])), _f(r["val_recall"], 3), _f(100 * r["val_false_alerts_per_engine"], 2), "yes" if r["target_met"] else "no", _f(r["val_cost_at_cost_choice"], 3)] for _, r in g.iterrows()]
+    ex = R["exact"]
+    eh = ex["headline"]
+    o.append("### 9.4 Threshold-grid resolution (validation only) and the exact-threshold amendment\n")
+    o.append("Thresholds were searched on 300 score quantiles. The table compares grid sizes on validation engines only (recall target policy and cost policy).\n\n"
+             + md_table(rows, ["Method", "Grid", "Thresholds", "Validation recall at target choice", "Validation false alerts per 100", "Target met", "Validation cost at cost choice"]) + "\n")
+    o.append(f"Post-test amendment, reported next to the original: rerunning the rules and the primary model with every distinct validation score as a candidate threshold gives comparator {_name(ex['comparator'])}, "
+             f"{eh['model_false_alerts']} vs {eh['comp_false_alerts']} test false alerts, caught {eh['model_caught']} vs {eh['comp_caught']} (as run: {h['model_caught']} vs {h['comp_caught']}), recall {_f(eh['model_recall'])} vs {_f(eh['comp_recall'])}, S1 {'met' if eh['s1_met'] else 'missed'}. "
+             f"Selected recall-target thresholds identical to the original grid for: {', '.join(k for k, v in ex['same_choice'].items() if v) or 'none'}; the others moved slightly (the table above shows the validation false alerts at the target did not change for any method). The original 300-quantile result stays the primary result.\n")
+    # supplementary models
+    sh = R["supp_headline"]
+    rows = [[_name(r["candidate"]), _name(r["against"]), f"{r['model_false_alerts']} vs {r['comp_false_alerts']}", f"{r['model_caught']} vs {r['comp_caught']}", _f(r["fa_diff_per_100"], 1) + f" ({_ci(r['fa_diff_lo'], r['fa_diff_hi'], 1)})", "yes" if r["s1_met"] else "no"] for _, r in sh.iterrows()]
+    ti = R["tuned_info"]
+    o.append("### 9.5 Supplementary models (added after the test run; nothing is selected on them)\n")
+    o.append(f"**Tuned rule baseline:** a composite rule whose sensors, smoothing window and persistence were selected by engine-grouped 5-fold cross-validation on training engines over a small pre-specified grid (grid size {ti['grid_size']}); "
+             f"chosen sensors {', '.join(ti['sensors'])}, window {ti['window']}, persistence {ti['persistence']}. The threshold is set on validation like every method. "
+             "**Actionable-label model:** the boosting model trained only on rows with RUL at least the minimum useful lead, so the label no longer includes the 0 to 9 cycles that cannot count as a catch.\n\n"
+             + md_table(rows, ["Candidate", "Against", "Test false alerts (candidate vs other)", "Caught", "False alerts per 100 minus other (95% CI)", "S1"]) + "\n")
+    # calibration
+    c = R["calibration_detail"]
+    rows = [[_name(r["method"]), r["scope"], r["weighting"], _f(r["ece"], 3), str(int(r["effective_bins"])), _f(r["brier"], 4), _f(r["log_loss"], 3), _f(r["slope"], 2), str(int(r["rows"])), str(int(r["engines"]))] for _, r in c[c["method"].isin([PRIMARY, "gbm_rolling_actionable"])].iterrows()]
+    o.append("### 9.6 Calibration detail\n")
+    o.append("ECE is pooled over every cycle, including cycles after an engine would already have been serviced, so it is not the calibration of the probabilities an operator would act on. "
+             "The table recomputes it on other row sets (actionable rows, in-service rows, rows near the alert threshold) and weights engines equally; effective bins can be fewer than 10 when scores tie. "
+             "Calibration slope is the logistic slope of the outcome on the log-odds (1 is ideal). Platt coefficients are checked for sign: "
+             f"smallest fitted coefficient {_f(R['platt_min_coef'], 3)}. All methods and subsets: `calibration_detail.csv`, `calibration_by_subset.csv`.\n\n"
+             + md_table(rows, ["Method", "Scope", "Weighting", "ECE", "Effective bins", "Brier", "Log loss", "Slope", "Rows", "Engines"]) + "\n")
+    # nonmonotone + missed
+    nm = R["nonmonotone"]
+    o.append("### 9.7 Recall is not guaranteed monotone in the threshold\n")
+    o.append("Because a false alert starts a lockout, lowering the threshold can turn a catch into a miss (a unit test builds such a trace), so recall need not fall monotonically as the threshold rises. "
+             "Number of neighbouring-threshold pairs on the validation curves where recall rises with the threshold: " + "; ".join(f"{_name(r['method'])} {int(r['pairs_where_recall_rises'])} of {int(r['pairs'])}" for _, r in nm.iterrows()) + ". "
+             "On these curves the effect did not occur.\n")
+    m = R["missed"]
+    if len(m):
+        cnt = m.groupby(["method", "outcome"]).size().reset_index(name="engines")
+        o.append("### 9.8 Missed failures by cause\n")
+        o.append(md_table([[_name(r.method), r.outcome, str(r.engines)] for r in cnt.itertuples()], ["Method", "Outcome", "Engines"], ["l", "l", "r"]) + "\n")
+    # resplits
+    d = R["resplits"]
+    o.append("### 9.9 Repeated holdouts\n")
+    o.append(f"The {len(d)} other splits are overlapping repeated holdouts of the model-versus-rule comparison (the same 709 engines are re-divided; they are not independent, and the whole pipeline is not repeated for every analysis). "
+             f"Comparator identity: {', '.join(f'{_name(k)} x{v}' for k, v in d['comparator'].value_counts().items())}. Splits where the comparator raised no false alerts: {int(d['comparator_zero_false_alerts'].sum())}. "
+             f"Recall gap (model minus comparator): median {_f(100 * (d['model_recall'] - d['comp_recall']).median(), 1)} points, range {_f(100 * (d['model_recall'] - d['comp_recall']).min(), 1)} to {_f(100 * (d['model_recall'] - d['comp_recall']).max(), 1)}; "
+             f"S1 met in {int(d['s1_met'].sum())} of {len(d)} (recalls matched within the tolerance in {int(d['matched'].sum())}). Smallest fitted Platt coefficient across splits {_f(d['platt_coef'].min(), 3)}. Per-split rows: `resplits.csv`.\n")
+    return "\n".join(o)
 
 
 def _vs_all(R: dict) -> str:
@@ -167,7 +287,7 @@ def _calib(R: dict) -> str:
         rows.append([_name(r["method"]), r["probabilities"].replace("_", " "), f"{_f(r['ece'], 3)} ({_ci(r['ece_lo'], r['ece_hi'], 3)})", f"{_f(r['brier'], 4)} ({_ci(r['brier_lo'], r['brier_hi'], 4)})", f"{_f(r['log_loss'], 3)}"])
     a = R["row_auc"].set_index("method")
     return (
-        "Row-level probability that the engine fails within the horizon, test rows. ECE uses 10 equal-frequency bins fixed on the test rows. "
+        "Row-level probability that the engine fails within the horizon, test rows. ECE uses up to 10 equal-frequency bins fixed on the test rows (the bootstrap does not re-bin). "
         "The percentile bootstrap interval for ECE sits above the point estimate because ECE is biased upward under resampling; read it as a rough width, not a symmetric interval.\n\n"
         + md_table(rows, ["Method", "Probabilities", "ECE (95% CI)", "Brier (95% CI)", "Log loss"])
         + f"\n\nRow-level ROC AUC on test: boosting on rolling features {_f(a.loc[PRIMARY, 'test_auc'], 3)}, logistic regression on rolling features {_f(a.loc['logreg_rolling', 'test_auc'], 3)}, "
@@ -202,7 +322,7 @@ def _sens(R: dict) -> str:
     t += "\n\n### Recall target\n\n" + md_table(rows, ["Validation recall target", "Comparator", "False alerts per 100: model / comparator", "Test recall: model / comparator", "Reduction", "95% CI"], ["l", "l", "r", "r", "r", "r"])
     rows = []
     for _, r in R["tie_break"].iterrows():
-        rows.append(["highest threshold (primary, pre-declared)" if r["tie_break"] == "high" else "lowest threshold (added after the test run)", _name(r["comparator"]),
+        rows.append(["highest threshold (primary; chosen during development, not declared in advance)" if r["tie_break"] == "high" else "lowest threshold (added after the test run)", _name(r["comparator"]),
                      f"{_f(r['model_val_recall'])} / {_f(r['comp_val_recall'])}", f"{_f(r['model_fa_per_100'], 1)} / {_f(r['comp_fa_per_100'], 1)}",
                      f"{_f(r['model_recall'])} / {_f(r['comp_recall'])}", _pct(r["reduction"]) if np.isfinite(r["reduction"]) else "n/a", _ci(r["reduction_lo"], r["reduction_hi"], 0, True), "yes" if r["s1_met"] else "no"])
     t += ("\n\n### Tie-break when several thresholds have the same fewest validation false alerts (exploratory, added after the test run)\n\n"
@@ -211,7 +331,7 @@ def _sens(R: dict) -> str:
     d = R["resplits"]
     ok = d["reduction"].dropna()
     t += (
-        f"\n\n### Other random engine splits\n\nThe whole pipeline repeated on {len(d)} other splits (seeds 1000 to {1000 + len(d) - 1}). Descriptive only; the primary split is unchanged.\n\n"
+        f"\n\n### Other random engine splits\n\nOverlapping repeated holdouts of the model-versus-comparator comparison on {len(d)} other splits (seeds 1000 to {1000 + len(d) - 1}); not independent. Descriptive only; the primary split is unchanged.\n\n"
         f"- Model false alerts per 100 test engines: median {_f(d['model_fa_per_100'].median(), 1)}, range {_f(d['model_fa_per_100'].min(), 1)} to {_f(d['model_fa_per_100'].max(), 1)}.\n"
         f"- Comparator false alerts per 100: median {_f(d['comp_fa_per_100'].median(), 1)}, range {_f(d['comp_fa_per_100'].min(), 1)} to {_f(d['comp_fa_per_100'].max(), 1)}.\n"
         f"- Reduction defined in {len(ok)} of {len(d)} splits (undefined when the comparator raised no false alerts); median {_pct(ok.median()) if len(ok) else 'n/a'}.\n"
@@ -247,7 +367,7 @@ def _errors(R: dict) -> str:
     if len(m):
         rows = [[_name(r.method), r.engine, r.subset, str(r.life_cycles), r.outcome] for r in m.itertuples()]
         t += md_table(rows, ["Method", "Engine", "Subset", "Life (cycles)", "Outcome"], ["l", "l", "l", "r", "l"])
-        t += "\n\n'late' means the first alert came with fewer than the minimum useful lead; 'no alert' means the score never reached the threshold.\n"
+        t += "\n\n'late only' means every alert came with fewer than the minimum useful lead; 'never alerted' means the score never reached the threshold; 'false alerts only' and 'false alerts, then late' include an earlier false alert.\n"
     else:
         t += "None.\n"
     t += "\n![Example score traces](traces.svg)\n"
@@ -282,6 +402,8 @@ def summary_json(R: dict) -> dict:
     cal = R["calibration"]
     c = cal[(cal["method"] == PRIMARY) & (cal["split"] == "test") & (cal["probabilities"] == "platt_on_validation")].iloc[0]
     return {"mode": R["mode"], "comparator": R["comparator"], "headline": h, "ece_gbm_rolling_test": float(c["ece"]), "sensors": R["sensors"],
+            "sparse_events": R["sparse"], "warning_paired": R["warning_paired"], "exact_threshold_amendment": {k: v for k, v in R["exact"]["headline"].items()} | {"comparator": R["exact"]["comparator"]},
+            "tuned_rule": {k: v for k, v in R["tuned_info"].items()}, "platt_min_coef": R["platt_min_coef"],
             "test_engines": int(R["headline"]["engines"])}
 
 
@@ -294,11 +416,15 @@ def build(out: Path, changes: str = "", mode: str = "full", readme: bool = False
         if stale.is_file():
             stale.unlink()
     tables = {
-        "operating_points.csv": R["operating_points"], "headline_vs_all_methods.csv": R["vs_all"], "matched_recall_curve.csv": R["matched_curve"],
+        "operating_points.csv": R["operating_points"], "headline_vs_all_methods.csv": R["vs_all"], "recall_floor_test_selected.csv": R["matched_curve"],
         "recall_target_sensitivity.csv": R["recall_sweep"], "cost_sweep.csv": R["cost_sweep"], "calibration.csv": R["calibration"],
         "calibration_bins.csv": R["calibration_bins"], "row_auc.csv": R["row_auc"], "ablation.csv": R["ablation"], "importance.csv": R["importance"],
         "setting_sensitivity.csv": R["sensitivity"], "tie_break_sensitivity.csv": R["tie_break"], "resplits.csv": R["resplits"], "error_by_subset.csv": R["by_subset"], "error_by_life.csv": R["by_life"],
         "alert_events_test.csv": R["events"], "missed_failures.csv": R["missed"], "engine_split.csv": R["split_table"],
+        "paired_false_alerts_by_engine.csv": R["paired_fa"], "warning_shares.csv": R["warning_shares"], "cost_scenarios.csv": R["cost_scenarios"],
+        "cost_policy_rule_comparison.csv": R["cost_policy_rule"], "threshold_grid_resolution.csv": R["grid_resolution"], "recall_nonmonotone.csv": R["nonmonotone"],
+        "supplementary_operating_points.csv": R["supp_ops"], "supplementary_headline.csv": R["supp_headline"],
+        "calibration_detail.csv": R["calibration_detail"], "calibration_by_subset.csv": R["calibration_subset"],
     }
     for name, df in tables.items():
         _csv(df, ev / name)

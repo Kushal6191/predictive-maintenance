@@ -17,6 +17,7 @@ from .alerts import (
     choose_min_cost,
     choose_recall_target,
     compute_outcomes,
+    exact_grid,
     threshold_grid,
 )
 from .config import Config
@@ -43,6 +44,8 @@ def prepare(
     seed = cfg.split_seed if split_seed is None else split_seed
     split = split_engines(fleet, seed, cfg.frac_train, cfg.frac_val)
     part = fleet["engine"].map(split)
+    if part.isna().any():
+        raise ValueError("split does not cover every engine in the fleet")
     train = fleet[part == "train"]
     norm = Normalizer(by_condition=by_condition).fit(train)  # training engines only
     tables = {"train": build_features(train, norm, cfg.horizon), "val": build_features(fleet[part == "val"], norm, cfg.horizon)}
@@ -64,12 +67,12 @@ class MethodRun:
     score_test: np.ndarray | None = field(default=None, repr=False)
 
 
-def run_scorer(scorer: Scorer, prep: Prepared, cfg: Config | None = None) -> MethodRun:
+def run_scorer(scorer: Scorer, prep: Prepared, cfg: Config | None = None, exact: bool = False) -> MethodRun:
     """Choose every threshold from validation outcomes, then (if the test table exists) score test once."""
     cfg = cfg or prep.cfg
     val = prep.tables["val"]
     sv = scorer.score(val)
-    grid = threshold_grid(sv, cfg.grid_points)
+    grid = exact_grid(sv) if exact else threshold_grid(sv, cfg.grid_points)
     out_val = compute_outcomes(sv, val.rul, val.bounds, grid, cfg)
     rc = choose_recall_target(out_val, cfg.recall_target)
     cc = {r: choose_min_cost(out_val, r) for r in cfg.cost_ratios}
