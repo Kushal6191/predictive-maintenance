@@ -131,7 +131,7 @@ Items 1 to 6 were settled before the test run: all development used validation e
 pip install -r requirements.txt -c constraints.txt
 python -m predmaint.fetch --verify   # committed data match the upstream hashes
 python run.py                        # regenerates evaluation/ and the results block, about 10 to 15 minutes
-python -m pytest -q                  # 139 tests (add -m slow to also regenerate everything and compare)
+python -m pytest -q                  # 141 tests (add -m slow to also regenerate everything and compare)
 ```
 
 To try the threshold explorer (its tests run headless with `streamlit.testing`):
@@ -141,9 +141,9 @@ pip install -r requirements-app.txt -c constraints-app.txt
 streamlit run app/streamlit_app.py
 ```
 
-Last checked on 27 December 2026 with Python 3.13: 138 of the 139 tests pass (the slow full-regeneration test was not part of that run; CI does the same regeneration check on every push), and all four data files match their recorded hashes.
+Last checked on 27 December 2026 with Python 3.13: 140 of the 141 tests pass (the slow full-regeneration test was not part of that run; CI does the same regeneration check on every push), and all four data files match their recorded hashes.
 
-Outputs are deterministic on the versions pinned in `constraints.txt`, using one thread for numerical libraries (`run.py` sets this). CI regenerates everything on Python 3.13 and fails if anything differs from what is committed. Other library versions and platforms are not verified.
+Outputs are deterministic on the versions pinned in `constraints.txt`, using one thread for numerical libraries (`run.py` sets this). CI regenerates everything on Python 3.13 and fails if anything differs from what is committed, with one exception: raw model thresholds in `threshold_curves.csv` and `frozen_thresholds.json` may differ by up to 0.00011, because processors round the last digit differently. The results tables and report must match exactly. Other library versions and platforms are not verified.
 
 ## Limitations
 

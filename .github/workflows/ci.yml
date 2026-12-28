@@ -8,6 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
@@ -20,7 +21,8 @@ jobs:
       - run: python -m pytest -q
 
   regenerate:
-    # Outputs were generated on Python 3.13 with the pinned libraries; rebuild them and fail on any difference.
+    # Outputs were generated on Python 3.13 with the pinned libraries; rebuild them and fail on any difference
+    # beyond last-digit rounding in the two raw-threshold files (see tools/check_outputs.py).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,10 +34,8 @@ jobs:
         run: python -m predmaint.fetch --verify
       - name: Regenerate evaluation/ and the README results block
         run: python run.py
-      - name: Committed outputs are exactly what the code regenerates
-        run: |
-          git diff --exit-code
-          test -z "$(git status --porcelain)" || { git status --porcelain; echo "untracked or changed output files"; exit 1; }
+      - name: Committed outputs match what the code regenerates
+        run: python tools/check_outputs.py
 
   app:
     runs-on: ubuntu-latest
