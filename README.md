@@ -141,6 +141,8 @@ pip install -r requirements-app.txt -c constraints-app.txt
 streamlit run app/streamlit_app.py
 ```
 
+Last checked on 27 December 2026 with Python 3.13: 138 of the 139 tests pass (the slow full-regeneration test was not part of that run; CI does the same regeneration check on every push), and all four data files match their recorded hashes.
+
 Outputs are deterministic on the versions pinned in `constraints.txt`, using one thread for numerical libraries (`run.py` sets this). CI regenerates everything on Python 3.13 and fails if anything differs from what is committed. Other library versions and platforms are not verified.
 
 ## Limitations
