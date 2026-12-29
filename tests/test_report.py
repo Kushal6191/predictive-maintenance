@@ -85,7 +85,7 @@ def test_committed_outputs_are_not_stale():
 
 
 def test_readme_results_block_is_the_generated_one():
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "docs" / "FULL_REPORT.md").read_text()
     block = readme[readme.index(README_START) + len(README_START) : readme.index(README_END)].strip()
     assert block == (EV / "results_block.md").read_text().strip()
 

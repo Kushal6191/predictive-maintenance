@@ -443,7 +443,7 @@ def build(out: Path, changes: str = "", mode: str = "full", readme: bool = False
     charts.write_all(R, ev)
     (ev / "manifest.json").write_text(json.dumps(manifest(), indent=1, sort_keys=True) + "\n")
     if readme:
-        update_readme(Path(out) / "README.md", results_block(R))
+        update_readme(Path(out) / "docs" / "FULL_REPORT.md", results_block(R))
     return R
 
 

@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 EV = ROOT / "evaluation"
-README = (ROOT / "README.md").read_text()
+README = (ROOT / "docs" / "FULL_REPORT.md").read_text()
 
 
 def f(x, d):
