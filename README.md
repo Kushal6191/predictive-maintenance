@@ -1,5 +1,7 @@
 # Predictive maintenance alerts for industrial equipment
 
+**[Try the live demo](https://kushalankush-maintenance.streamlit.app/)** (free hosting: if it is asleep, press the wake button and wait about a minute)
+
 **Problem:** Can a model warn that a machine will fail with fewer false alarms than a simple rule?  
 **What I built:** Eight alert methods tested on 142 engines kept out of training, with a threshold explorer app.  
 **Result:** Fewer false alarms than the best rule (2 against 5), but more missed failures (18 against 7). I would not replace the rule.  
